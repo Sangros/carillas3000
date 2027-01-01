@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#131c2e"/>
+      <stop offset="100%" stop-color="#0b0f17"/>
+    </linearGradient>
+    <linearGradient id="posGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+    <linearGradient id="negGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <!-- Background (full bleed for maskable compatibility) -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4"/>
+
+  <!-- Positive pill (top-left inside maskable safe zone) -->
+  <rect x="92" y="116" width="152" height="280" rx="44" fill="rgba(34, 197, 94, 0.16)" stroke="rgba(52, 211, 153, 0.45)" stroke-width="4"/>
+  <rect x="154" y="196" width="28" height="120" rx="14" fill="url(#posGrad)"/>
+  <rect x="108" y="242" width="120" height="28" rx="14" fill="url(#posGrad)"/>
+
+  <!-- Negative pill (right inside maskable safe zone) -->
+  <rect x="268" y="116" width="152" height="280" rx="44" fill="rgba(239, 68, 68, 0.16)" stroke="rgba(251, 113, 133, 0.45)" stroke-width="4"/>
+  <rect x="284" y="242" width="120" height="28" rx="14" fill="url(#negGrad)"/>
+</svg>

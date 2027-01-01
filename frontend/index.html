@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Carillas 3000</title>
+  <meta name="description" content="Registro ultrarrápido de positivos y castigos en clase">
+  <meta name="theme-color" content="#0b0f17" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Carillas">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabecera fija -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="mark-pos">+</span><span class="mark-neg">−</span>
+          </span>
+          <div class="brand-text">
+            <h1 class="brand-title">Carillas 3000</h1>
+            <p class="sync-status" id="sync-status" aria-live="polite">Iniciando…</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn btn-sync"
+            id="sync-btn"
+            aria-label="Sincronizar alumnos"
+            title="Sincronizar datos desde Google Sheets"
+          >
+            <svg class="icon icon-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+            <span class="btn-sync-label">Sincronizar</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-icon"
+            id="theme-btn"
+            aria-label="Cambiar tema claro u oscuro"
+            title="Cambiar tema"
+          >
+            <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner de cola offline (visible solo si hay registros pendientes) -->
+    <div class="queue-banner" id="queue-banner" hidden>
+      <div class="queue-banner-inner">
+        <div class="queue-banner-info">
+          <span class="queue-dot" aria-hidden="true"></span>
+          <span id="queue-banner-text">1 registro pendiente de envío</span>
+        </div>
+        <div class="queue-banner-actions">
+          <button type="button" class="btn btn-sm btn-ghost-amber" id="queue-view-btn">Ver</button>
+          <button type="button" class="btn btn-sm btn-amber" id="queue-retry-btn">Reintentar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtro rápido de curso (opcional para acotar el autocompletado) -->
+    <section class="course-bar" id="course-bar" aria-label="Filtrar por curso" hidden>
+      <div class="course-bar-inner">
+        <nav class="course-tabs" id="course-tabs" role="tablist" aria-label="Filtrar por curso"></nav>
+      </div>
+    </section>
+
+    <!-- Pantalla principal: dos botones gigantes (+ Positivo / − Castigo) -->
+    <main class="main-content" id="main-content">
+      <div class="hero-actions" id="hero-actions">
+        <button
+          type="button"
+          class="hero-btn hero-btn-pos"
+          id="btn-positivo"
+          aria-label="Registrar positivo"
+        >
+          <span class="hero-symbol" aria-hidden="true">+</span>
+          <span class="hero-label">Positivo</span>
+          <span class="hero-hint">Buscar alumno y sumar +1</span>
+        </button>
+
+        <button
+          type="button"
+          class="hero-btn hero-btn-neg"
+          id="btn-castigo"
+          aria-label="Registrar castigo"
+        >
+          <span class="hero-symbol" aria-hidden="true">−</span>
+          <span class="hero-label">Castigo</span>
+          <span class="hero-hint">Buscar alumno y escribir motivo</span>
+        </button>
+      </div>
+
+      <p class="hero-footer-meta" id="hero-footer-meta" aria-live="polite"></p>
+
+      <div class="state-panel" id="state-panel" hidden></div>
+    </main>
+  </div>
+
+  <!-- Modal unificado de registro rápido (+ Positivo o − Castigo) -->
+  <div class="modal-backdrop modal-backdrop-top" id="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-modal-title" hidden>
+    <div class="modal-sheet modal-sheet-entry" id="entry-modal-sheet">
+      <div class="modal-header">
+        <div class="entry-header-title">
+          <span class="entry-badge" id="entry-badge" aria-hidden="true">+</span>
+          <div>
+            <h2 class="modal-title" id="entry-modal-title">Positivo</h2>
+            <p class="modal-subtitle" id="entry-modal-subtitle">Escribe nombre o apellidos del alumno</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" id="entry-modal-close" aria-label="Cerrar panel">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form class="modal-body entry-form" id="entry-form" novalidate>
+        <!-- Bloque de alumno (búsqueda con autocompletado o alumno ya seleccionado en Castigo) -->
+        <div class="field-group">
+          <label class="field-label" for="student-autocomplete-input">Alumno</label>
+
+          <!-- Chip de alumno seleccionado (solo en modo Castigo tras elegirlo) -->
+          <div class="selected-student-chip" id="selected-student-chip" hidden>
+            <div class="selected-student-info">
+              <span class="student-avatar selected-avatar" id="selected-student-avatar" aria-hidden="true"></span>
+              <div class="selected-student-meta">
+                <span class="selected-student-name" id="selected-student-name"></span>
+                <span class="selected-student-course" id="selected-student-course"></span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-change-student" id="change-student-btn">Cambiar</button>
+          </div>
+
+          <!-- Input de autocompletado -->
+          <div class="autocomplete-wrap" id="autocomplete-wrap">
+            <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="search"
+              id="student-autocomplete-input"
+              class="text-input text-input-search"
+              placeholder="Nombre, 1º o 2º apellido…"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="words"
+              spellcheck="false"
+              aria-autocomplete="list"
+              aria-controls="autocomplete-list"
+              aria-expanded="true"
+            >
+            <button
+              type="button"
+              class="input-clear"
+              id="autocomplete-clear"
+              aria-label="Limpiar texto"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Sugerencias de autocompletado -->
+          <ul class="autocomplete-list" id="autocomplete-list" role="listbox" aria-label="Sugerencias de alumnos"></ul>
+        </div>
+
+        <!-- Bloque de castigo escrito a mano (solo visible en modo Castigo) -->
+        <div class="field-group" id="castigo-field-group" hidden>
+          <label class="field-label" for="castigo-input">Castigo / motivo</label>
+          <textarea
+            id="castigo-input"
+            class="text-input text-area"
+            rows="2"
+            placeholder="Escribe el castigo a mano (ej. Habla sin permiso, sin deberes…)"
+            enterkeyhint="send"
+          ></textarea>
+          <p class="field-error" id="castigo-error" role="alert" hidden></p>
+
+          <button type="submit" class="btn btn-submit-neg btn-full" id="castigo-submit-btn">
+            Registrar castigo (−1)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de inspección de cola offline -->
+  <div class="modal-backdrop" id="queue-modal" role="dialog" aria-modal="true" aria-labelledby="queue-modal-title" hidden>
+    <div class="modal-sheet modal-sheet-compact">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="queue-modal-title">Cola pendiente de envío</h2>
+          <p class="modal-subtitle">Se reintentarán automáticamente al recuperar la conexión.</p>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" id="queue-modal-close" aria-label="Cerrar cola">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <ul class="queue-list" id="queue-list"></ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-amber btn-full" id="queue-modal-retry">Reintentar todos ahora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones flotantes (incluye Deshacer) -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>
