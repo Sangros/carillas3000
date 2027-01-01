@@ -48,6 +48,7 @@
     // Modal de castigos
     castigosTab: 'pendientes', // 'pendientes' | 'entregados'
     castigosQuery: '',
+    activeNotasRegistroId: null,
   };
 
   // =========================================================================
@@ -117,6 +118,17 @@
     castigosSearchInput: document.getElementById('castigos-search-input'),
     castigosSearchClear: document.getElementById('castigos-search-clear'),
     castigosList: document.getElementById('castigos-list'),
+
+    // Modal de notas de castigo
+    notasModal: document.getElementById('notas-modal'),
+    notasModalTitle: document.getElementById('notas-modal-title'),
+    notasModalSubtitle: document.getElementById('notas-modal-subtitle'),
+    notasModalClose: document.getElementById('notas-modal-close'),
+    notasForm: document.getElementById('notas-form'),
+    notasCastigoMotivo: document.getElementById('notas-castigo-motivo'),
+    notasTextarea: document.getElementById('notas-textarea'),
+    notasCancelBtn: document.getElementById('notas-cancel-btn'),
+    notasSaveBtn: document.getElementById('notas-save-btn'),
 
     // Modal de cola offline
     queueModal: document.getElementById('queue-modal'),
@@ -283,6 +295,7 @@
       puntos: puntos !== undefined && puntos !== '' ? puntos : (isPos ? 1 : -1),
       estado: isPos ? '' : (rawEstado === 'entregado' ? 'entregado' : 'pendiente'),
       fecha_entrega: r?.fecha_entrega ? String(r.fecha_entrega) : '',
+      notas: r?.notas ? String(r.notas) : '',
     };
   }
 
@@ -303,6 +316,7 @@
       !els.entryModal.hidden ||
       !els.positivosModal.hidden ||
       !els.castigosModal.hidden ||
+      !els.notasModal.hidden ||
       !els.queueModal.hidden
     );
   }
@@ -373,6 +387,22 @@
         }
       }
       if (idx !== -1) list.splice(idx, 1);
+      return;
+    }
+
+    if (accion === 'quitar_castigo') {
+      const targetId = String(payload?.id || '').trim();
+      const idx = targetId ? list.findIndex((r) => r.id === targetId) : -1;
+      if (idx !== -1) list.splice(idx, 1);
+      return;
+    }
+
+    if (accion === 'actualizar_notas') {
+      const targetId = String(payload?.id || '').trim();
+      const target = targetId ? list.find((r) => r.id === targetId) : null;
+      if (target) {
+        target.notas = String(payload?.notas ?? '');
+      }
       return;
     }
 
@@ -626,6 +656,20 @@
         tone: 'neutral',
         title: `✓ Positivo quitado: ${p.alumno_nombre}`,
         sub: 'Actualizado en Google Sheets (−1)',
+      };
+    }
+    if (accion === 'quitar_castigo') {
+      return {
+        tone: 'neutral',
+        title: `✓ Castigo quitado: ${p.alumno_nombre}`,
+        sub: p.motivo || 'Eliminado de Google Sheets',
+      };
+    }
+    if (accion === 'actualizar_notas') {
+      return {
+        tone: 'neutral',
+        title: `✓ Notas guardadas: ${p.alumno_nombre}`,
+        sub: p.notas ? 'Notas actualizadas en Google Sheets' : 'Notas borradas en Google Sheets',
       };
     }
     if (accion === 'entregar_castigo') {
@@ -907,6 +951,40 @@
       toastTitle: `−1 positivo · ${payload.alumno_nombre}`,
       toastSub: 'Se quitará de Google Sheets en breve…',
       cancelTitle: 'Positivo restaurado',
+      applyLocal: () => {
+        const idx = state.registros.findIndex((r) => r.id === removedRecord.id);
+        if (idx !== -1) state.registros.splice(idx, 1);
+      },
+      revertLocal: () => {
+        if (!state.registros.some((r) => r.id === removedRecord.id)) {
+          const insertAt = Math.min(removedIndex, state.registros.length);
+          state.registros.splice(insertAt, 0, removedRecord);
+        }
+      },
+    });
+  }
+
+  function scheduleRemoveCastigo(registro) {
+    const removedIndex = state.registros.findIndex((r) => r.id === registro.id);
+    if (removedIndex === -1) return;
+
+    const removedRecord = { ...state.registros[removedIndex] };
+    const payload = {
+      accion: 'quitar_castigo',
+      id: removedRecord.id,
+      alumno_id: removedRecord.alumno_id,
+      alumno_nombre: removedRecord.alumno_nombre,
+      curso: removedRecord.curso,
+      motivo: removedRecord.motivo,
+    };
+
+    vibrate(18);
+    scheduleMutationWithUndo({
+      payload,
+      toastTone: 'neutral',
+      toastTitle: `Castigo quitado · ${removedRecord.alumno_nombre}`,
+      toastSub: `${removedRecord.motivo || 'Castigo'} · Se borrará en breve…`,
+      cancelTitle: 'Castigo restaurado',
       applyLocal: () => {
         const idx = state.registros.findIndex((r) => r.id === removedRecord.id);
         if (idx !== -1) state.registros.splice(idx, 1);
@@ -1822,7 +1900,7 @@
         ? activeList
         : activeList.filter((r) => {
             const haystack = normalizeText(
-              `${r.alumno_nombre} ${r.motivo} ${r.curso}`
+              `${r.alumno_nombre} ${r.motivo} ${r.curso} ${r.notas || ''}`
             );
             return tokens.every((tok) => haystack.includes(tok));
           });
@@ -1847,6 +1925,11 @@
     for (const r of filtered) {
       const li = document.createElement('li');
       li.className = `castigo-card ${isPendingTab ? 'castigo-card-pending' : 'castigo-card-delivered'}`;
+
+      const mainArea = document.createElement('div');
+      mainArea.className = 'castigo-main';
+      mainArea.title = 'Pulsa para ver o editar notas';
+      mainArea.addEventListener('click', () => openNotasModal(r));
 
       const top = document.createElement('div');
       top.className = 'castigo-top';
@@ -1874,8 +1957,59 @@
         buildHighlightedTextNode(r.motivo || 'Sin motivo', query, '')
       );
 
+      mainArea.append(top, motivoEl);
+
+      const hasNotes = Boolean(r.notas && r.notas.trim());
+      if (hasNotes) {
+        const notesPreview = document.createElement('div');
+        notesPreview.className = 'castigo-notes-preview';
+
+        const notesLabel = document.createElement('span');
+        notesLabel.className = 'castigo-notes-label';
+        notesLabel.textContent = 'Notas';
+
+        const notesBody = buildHighlightedTextNode(r.notas.trim(), query, '');
+        notesPreview.append(notesLabel, notesBody);
+        mainArea.appendChild(notesPreview);
+      }
+
       const footer = document.createElement('div');
       footer.className = 'castigo-footer';
+
+      if (!isPendingTab) {
+        const deliveredInfo = document.createElement('span');
+        deliveredInfo.className = 'castigo-delivered-date';
+        const deliveredStr = formatShortDateTime(r.fecha_entrega);
+        deliveredInfo.textContent = deliveredStr
+          ? `Entregado · ${deliveredStr}`
+          : 'Entregado';
+        footer.appendChild(deliveredInfo);
+      }
+
+      const actionsRow = document.createElement('div');
+      actionsRow.className = 'castigo-actions';
+
+      const notesBtn = document.createElement('button');
+      notesBtn.type = 'button';
+      notesBtn.className = `btn-notes${hasNotes ? ' has-notes' : ''}`;
+      notesBtn.textContent = hasNotes ? '✎ Ver notas' : '✎ Notas';
+      notesBtn.setAttribute(
+        'aria-label',
+        `Abrir notas del castigo de ${r.alumno_nombre}`
+      );
+      notesBtn.addEventListener('click', () => openNotasModal(r));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn-delete-castigo';
+      deleteBtn.textContent = 'Quitar';
+      deleteBtn.setAttribute(
+        'aria-label',
+        `Quitar el castigo de ${r.alumno_nombre}`
+      );
+      deleteBtn.addEventListener('click', () => scheduleRemoveCastigo(r));
+
+      actionsRow.append(notesBtn, deleteBtn);
 
       if (isPendingTab) {
         const deliverBtn = document.createElement('button');
@@ -1887,29 +2021,94 @@
           `Marcar como entregado el castigo de ${r.alumno_nombre}`
         );
         deliverBtn.addEventListener('click', () => scheduleDeliverCastigo(r));
-        footer.appendChild(deliverBtn);
+        actionsRow.appendChild(deliverBtn);
       } else {
-        const deliveredInfo = document.createElement('span');
-        deliveredInfo.className = 'castigo-delivered-date';
-        const deliveredStr = formatShortDateTime(r.fecha_entrega);
-        deliveredInfo.textContent = deliveredStr
-          ? `Entregado · ${deliveredStr}`
-          : 'Entregado';
-
         const reopenBtn = document.createElement('button');
         reopenBtn.type = 'button';
         reopenBtn.className = 'btn-reopen';
-        reopenBtn.textContent = 'Devolver a pendiente';
+        reopenBtn.textContent = 'Pendiente';
+        reopenBtn.title = 'Devolver a castigos pendientes';
         reopenBtn.addEventListener('click', () => scheduleReopenCastigo(r));
-
-        footer.append(deliveredInfo, reopenBtn);
+        actionsRow.appendChild(reopenBtn);
       }
 
-      li.append(top, motivoEl, footer);
+      footer.appendChild(actionsRow);
+
+      li.append(mainArea, footer);
       fragment.appendChild(li);
     }
 
     els.castigosList.appendChild(fragment);
+  }
+
+  // =========================================================================
+  // Modal de Notas de un castigo concreto
+  // =========================================================================
+  function openNotasModal(registro) {
+    state.activeNotasRegistroId = registro.id;
+    els.notasModalTitle.textContent = `Notas · ${registro.alumno_nombre || 'Alumno'}`;
+    const dateStr = formatShortDateTime(registro.fecha);
+    els.notasModalSubtitle.textContent = [registro.curso, dateStr]
+      .filter(Boolean)
+      .join(' · ');
+    els.notasCastigoMotivo.textContent = registro.motivo || 'Sin motivo';
+    els.notasTextarea.value = registro.notas || '';
+
+    els.notasModal.hidden = false;
+    syncBodyModalLock();
+
+    requestAnimationFrame(() => {
+      els.notasTextarea.focus();
+      const len = els.notasTextarea.value.length;
+      els.notasTextarea.setSelectionRange(len, len);
+    });
+  }
+
+  function closeNotasModal() {
+    els.notasModal.hidden = true;
+    state.activeNotasRegistroId = null;
+    syncBodyModalLock();
+  }
+
+  function saveNotasFromModal() {
+    const id = state.activeNotasRegistroId;
+    if (!id) {
+      closeNotasModal();
+      return;
+    }
+
+    const rec = state.registros.find((r) => r.id === id);
+    if (!rec) {
+      closeNotasModal();
+      return;
+    }
+
+    const newNotas = els.notasTextarea.value.trim();
+    if (newNotas === (rec.notas || '').trim()) {
+      closeNotasModal();
+      return;
+    }
+
+    rec.notas = newNotas;
+    persistCurrentCache();
+    refreshAllVisibleViews();
+    vibrate(15);
+    closeNotasModal();
+
+    const payload = {
+      accion: 'actualizar_notas',
+      id: rec.id,
+      alumno_id: rec.alumno_id,
+      alumno_nombre: rec.alumno_nombre,
+      curso: rec.curso,
+      motivo: rec.motivo,
+      notas: newNotas,
+    };
+
+    enqueueRecord(payload, {
+      autoFlush: true,
+      showOfflineToast: true,
+    });
   }
 
   // =========================================================================
@@ -1987,6 +2186,14 @@
         badgeSpan.className = 'queue-item-points-neg';
         badgeSpan.textContent = 'Quitar +1';
         detailText = ` · ${formatTime(item.createdAt)}`;
+      } else if (accion === 'quitar_castigo') {
+        badgeSpan.className = 'queue-item-points-neg';
+        badgeSpan.textContent = 'Quitar castigo';
+        detailText = ` · ${p.motivo || 'Castigo'} · ${formatTime(item.createdAt)}`;
+      } else if (accion === 'actualizar_notas') {
+        badgeSpan.className = 'queue-item-points-pos';
+        badgeSpan.textContent = 'Notas';
+        detailText = ` · ${p.motivo || 'Castigo'} · ${formatTime(item.createdAt)}`;
       } else if (accion === 'entregar_castigo') {
         badgeSpan.className = 'queue-item-points-pos';
         badgeSpan.textContent = 'Entregar';
@@ -2231,6 +2438,17 @@
       els.castigosSearchInput.focus();
     });
 
+    // Modal de notas
+    els.notasModalClose.addEventListener('click', closeNotasModal);
+    els.notasCancelBtn.addEventListener('click', closeNotasModal);
+    els.notasModal.addEventListener('click', (e) => {
+      if (e.target === els.notasModal) closeNotasModal();
+    });
+    els.notasForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveNotasFromModal();
+    });
+
     // Cola offline
     els.queueViewBtn.addEventListener('click', openQueueModal);
     els.queueRetryBtn.addEventListener('click', () =>
@@ -2247,7 +2465,8 @@
     // Atajos de teclado en PC
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!els.entryModal.hidden) closeEntryModal();
+        if (!els.notasModal.hidden) closeNotasModal();
+        else if (!els.entryModal.hidden) closeEntryModal();
         else if (!els.positivosModal.hidden) closePositivosModal();
         else if (!els.castigosModal.hidden) closeCastigosModal();
         else if (!els.queueModal.hidden) closeQueueModal();

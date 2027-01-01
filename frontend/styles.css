@@ -1475,12 +1475,58 @@ html[data-theme="light"] .icon-sun {
   word-break: break-word;
 }
 
+.castigo-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 2px;
+  margin: -2px;
+  transition: background-color 0.12s ease;
+}
+
+.castigo-main:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.castigo-notes-preview {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.38;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.castigo-notes-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+
 .castigo-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.castigo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
 }
 
 .castigo-delivered-date {
@@ -1489,9 +1535,60 @@ html[data-theme="light"] .icon-sun {
   color: var(--pos-text);
 }
 
+.btn-notes {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+}
+
+.btn-notes:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.btn-notes.has-notes {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.btn-notes:active {
+  transform: scale(0.96);
+}
+
+.btn-delete-castigo {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--neg-border);
+  background: var(--neg-bg);
+  color: var(--neg-text);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.btn-delete-castigo:hover {
+  background: var(--neg-bg-hover);
+  border-color: var(--neg);
+}
+
+.btn-delete-castigo:active {
+  transform: scale(0.96);
+}
+
 .btn-deliver {
-  min-height: 40px;
-  padding: 0 15px;
+  min-height: 38px;
+  padding: 0 14px;
   border-radius: 10px;
   border: 1px solid var(--pos-border);
   background: var(--pos-bg);
@@ -1512,19 +1609,86 @@ html[data-theme="light"] .icon-sun {
 }
 
 .btn-reopen {
-  min-height: 34px;
+  min-height: 38px;
   padding: 0 11px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: transparent;
   color: var(--text-muted);
   font-size: 12.5px;
   font-weight: 600;
+  margin-left: auto;
 }
 
 .btn-reopen:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+
+/* Modal de Notas (anidado sobre Castigos) */
+.modal-backdrop-nested {
+  z-index: 70;
+}
+
+.modal-sheet-entry.mode-accent {
+  border-top: 3px solid var(--accent);
+}
+
+.entry-badge-accent {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  font-size: 20px;
+}
+
+.notas-motivo-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.notas-motivo-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--neg-text);
+  margin-bottom: 3px;
+}
+
+.notas-motivo-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.38;
+  word-break: break-word;
+}
+
+.notas-textarea {
+  min-height: 136px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.notas-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0f17;
+  font-weight: 700;
+}
+
+.btn-accent:hover {
+  filter: brightness(1.06);
+  background: var(--accent);
 }
 
 /* ==========================================================================

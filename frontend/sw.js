@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carillas3000-shell-v5';
+const CACHE_NAME = 'carillas3000-shell-v6';
 
 const APP_SHELL = [
   './',

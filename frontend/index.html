@@ -386,6 +386,49 @@
     </div>
   </div>
 
+  <!-- Modal de Notas de un castigo concreto -->
+  <div class="modal-backdrop modal-backdrop-top modal-backdrop-nested" id="notas-modal" role="dialog" aria-modal="true" aria-labelledby="notas-modal-title" hidden>
+    <div class="modal-sheet modal-sheet-entry mode-accent">
+      <div class="modal-header">
+        <div class="entry-header-title">
+          <span class="entry-badge entry-badge-accent" aria-hidden="true">✎</span>
+          <div>
+            <h2 class="modal-title" id="notas-modal-title">Notas del castigo</h2>
+            <p class="modal-subtitle" id="notas-modal-subtitle"></p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" id="notas-modal-close" aria-label="Cerrar notas">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form class="modal-body entry-form" id="notas-form" novalidate>
+        <div class="notas-motivo-box">
+          <span class="notas-motivo-label">Castigo</span>
+          <p class="notas-motivo-text" id="notas-castigo-motivo"></p>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="notas-textarea">Notas (ampliación de tiempo, comentarios…)</label>
+          <textarea
+            id="notas-textarea"
+            class="text-input notas-textarea"
+            rows="5"
+            placeholder="Escribe aquí lo que quieras: ampliación de tiempo, qué te ha dicho el alumno, observaciones…"
+          ></textarea>
+        </div>
+
+        <div class="notas-actions">
+          <button type="button" class="btn" id="notas-cancel-btn">Cancelar</button>
+          <button type="submit" class="btn btn-accent" id="notas-save-btn">Guardar notas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal de inspección de cola offline -->
   <div class="modal-backdrop" id="queue-modal" role="dialog" aria-modal="true" aria-labelledby="queue-modal-title" hidden>
     <div class="modal-sheet modal-sheet-compact">

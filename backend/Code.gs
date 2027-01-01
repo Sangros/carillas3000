@@ -26,6 +26,7 @@ const REGISTROS_COLUMNS = [
   'id',
   'estado',
   'fecha_entrega',
+  'notas',
 ];
 
 function doGet() {
@@ -66,6 +67,10 @@ function doPost(e) {
     let result;
     if (accion === 'quitar_positivo') {
       result = handleQuitarPositivo_(sheet, schema, payload);
+    } else if (accion === 'quitar_castigo') {
+      result = handleQuitarCastigo_(sheet, schema, payload);
+    } else if (accion === 'actualizar_notas') {
+      result = handleActualizarNotas_(sheet, schema, payload);
     } else if (accion === 'entregar_castigo') {
       result = handleEstadoCastigo_(sheet, schema, payload, 'entregado');
     } else if (accion === 'reabrir_castigo') {
@@ -123,6 +128,7 @@ function handleCrearRegistro_(sheet, schema, payload) {
   setRowValue_(row, colMap.id, recordId);
   setRowValue_(row, colMap.estado, estado);
   setRowValue_(row, colMap.fecha_entrega, fechaEntrega);
+  setRowValue_(row, colMap.notas, String(payload.notas || ''));
 
   sheet.appendRow(row);
   return { ok: true, accion: 'crear', id: recordId };
@@ -178,12 +184,10 @@ function handleQuitarPositivo_(sheet, schema, payload) {
   return { ok: true, accion: 'quitar_positivo', deleted: false };
 }
 
-function handleEstadoCastigo_(sheet, schema, payload, nuevoEstado) {
+function findCastigoRow_(sheet, schema, payload) {
   const colMap = schema.colMap;
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) {
-    return { ok: true, accion: nuevoEstado, updated: false };
-  }
+  if (lastRow < 2) return -1;
 
   const targetId = String(payload.id || '').trim();
   let rowNumber = targetId ? findRowById_(sheet, colMap.id, targetId) : -1;
@@ -209,6 +213,47 @@ function handleEstadoCastigo_(sheet, schema, payload, nuevoEstado) {
       }
     }
   }
+
+  return rowNumber;
+}
+
+function handleQuitarCastigo_(sheet, schema, payload) {
+  const rowNumber = findCastigoRow_(sheet, schema, payload);
+  if (rowNumber === -1) {
+    return { ok: true, accion: 'quitar_castigo', deleted: false };
+  }
+  sheet.deleteRow(rowNumber);
+  return {
+    ok: true,
+    accion: 'quitar_castigo',
+    id: String(payload.id || '').trim(),
+    deleted: true,
+  };
+}
+
+function handleActualizarNotas_(sheet, schema, payload) {
+  const colMap = schema.colMap;
+  const rowNumber = findCastigoRow_(sheet, schema, payload);
+  if (rowNumber === -1) {
+    return { ok: true, accion: 'actualizar_notas', updated: false };
+  }
+  const notas = String(payload.notas !== undefined ? payload.notas : '');
+  if (colMap.notas) {
+    sheet.getRange(rowNumber, colMap.notas).setValue(notas);
+  }
+  return {
+    ok: true,
+    accion: 'actualizar_notas',
+    id: String(payload.id || '').trim(),
+    notas: notas,
+    updated: true,
+  };
+}
+
+function handleEstadoCastigo_(sheet, schema, payload, nuevoEstado) {
+  const colMap = schema.colMap;
+  const targetId = String(payload.id || '').trim();
+  const rowNumber = findCastigoRow_(sheet, schema, payload);
 
   if (rowNumber === -1) {
     return { ok: true, estado: nuevoEstado, updated: false };
@@ -330,6 +375,7 @@ function readRegistros_(sheet) {
       puntos: puntos,
       estado: isPos ? '' : estado,
       fecha_entrega: serializeDate_(getCell_(row, colMap.fecha_entrega)),
+      notas: String(getCell_(row, colMap.notas) || ''),
     });
   }
 
