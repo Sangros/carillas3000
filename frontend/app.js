@@ -25,6 +25,8 @@
   const state = {
     alumnos: [],
     motivos: [],
+    registros: [],
+    hasServerRegistros: false,
     courses: [],
     selectedCourse: ALL_COURSES,
     lastSyncedAt: null,
@@ -33,12 +35,19 @@
     queue: [],
     pendingUndos: new Map(),
 
-    // Estado del modal de entrada rápida (+ Positivo / − Castigo)
+    // Modal de entrada rápida (+ Positivo / − Castigo)
     entryMode: null, // 'positivo' | 'castigo' | null
     entryQuery: '',
     entryMatches: [],
     entryActiveIndex: 0,
-    selectedStudent: null, // Usado en modo castigo tras elegir alumno
+    selectedStudent: null,
+
+    // Modal de positivos y ranking
+    positivosQuery: '',
+
+    // Modal de castigos
+    castigosTab: 'pendientes', // 'pendientes' | 'entregados'
+    castigosQuery: '',
   };
 
   // =========================================================================
@@ -58,6 +67,10 @@
     heroActions: document.getElementById('hero-actions'),
     btnPositivo: document.getElementById('btn-positivo'),
     btnCastigo: document.getElementById('btn-castigo'),
+    btnViewPositivos: document.getElementById('btn-view-positivos'),
+    btnViewCastigos: document.getElementById('btn-view-castigos'),
+    positivosCountBadge: document.getElementById('positivos-count-badge'),
+    castigosPendingBadge: document.getElementById('castigos-pending-badge'),
     heroFooterMeta: document.getElementById('hero-footer-meta'),
     statePanel: document.getElementById('state-panel'),
 
@@ -82,6 +95,28 @@
     castigoInput: document.getElementById('castigo-input'),
     castigoError: document.getElementById('castigo-error'),
     castigoSubmitBtn: document.getElementById('castigo-submit-btn'),
+
+    // Modal de positivos y ranking
+    positivosModal: document.getElementById('positivos-modal'),
+    positivosModalSubtitle: document.getElementById('positivos-modal-subtitle'),
+    positivosModalClose: document.getElementById('positivos-modal-close'),
+    positivosBackendNote: document.getElementById('positivos-backend-note'),
+    positivosSearchInput: document.getElementById('positivos-search-input'),
+    positivosSearchClear: document.getElementById('positivos-search-clear'),
+    positivosRankingList: document.getElementById('positivos-ranking-list'),
+
+    // Modal de castigos
+    castigosModal: document.getElementById('castigos-modal'),
+    castigosModalSubtitle: document.getElementById('castigos-modal-subtitle'),
+    castigosModalClose: document.getElementById('castigos-modal-close'),
+    castigosBackendNote: document.getElementById('castigos-backend-note'),
+    tabCastigosPendientes: document.getElementById('tab-castigos-pendientes'),
+    tabCastigosEntregados: document.getElementById('tab-castigos-entregados'),
+    tabPendientesCount: document.getElementById('tab-pendientes-count'),
+    tabEntregadosCount: document.getElementById('tab-entregados-count'),
+    castigosSearchInput: document.getElementById('castigos-search-input'),
+    castigosSearchClear: document.getElementById('castigos-search-clear'),
+    castigosList: document.getElementById('castigos-list'),
 
     // Modal de cola offline
     queueModal: document.getElementById('queue-modal'),
@@ -121,7 +156,6 @@
   }
 
   function resolveBackendTipo(targetMode) {
-    // Respeta las mayúsculas/formato de 'tipo' que use la hoja si vino en motivos[]
     const found = state.motivos.find((m) =>
       targetMode === 'positivo'
         ? isPositiveType(m.tipo, m.puntos)
@@ -145,6 +179,7 @@
     if (!isoOrMs) return '';
     try {
       const date = new Date(isoOrMs);
+      if (Number.isNaN(date.getTime())) return '';
       return date.toLocaleTimeString('es-ES', {
         hour: '2-digit',
         minute: '2-digit',
@@ -152,6 +187,31 @@
     } catch {
       return '';
     }
+  }
+
+  function formatShortDateTime(isoOrMs) {
+    if (!isoOrMs) return '';
+    try {
+      const date = new Date(isoOrMs);
+      if (Number.isNaN(date.getTime())) return String(isoOrMs);
+      const day = date.toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: 'short',
+      });
+      const time = date.toLocaleTimeString('es-ES', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return `${day} · ${time}`;
+    } catch {
+      return '';
+    }
+  }
+
+  function parseTimestamp(isoOrMs) {
+    if (!isoOrMs) return 0;
+    const ms = new Date(isoOrMs).getTime();
+    return Number.isFinite(ms) ? ms : 0;
   }
 
   function createId() {
@@ -199,6 +259,58 @@
     }
   }
 
+  function makeStudentKey(alumnoId, alumnoNombre, curso) {
+    const idPart =
+      alumnoId !== undefined && alumnoId !== null && String(alumnoId).trim() !== ''
+        ? `id:${String(alumnoId).trim()}`
+        : `name:${normalizeText(alumnoNombre)}`;
+    return `${idPart}||${normalizeText(curso)}`;
+  }
+
+  function normalizeRegistro(r) {
+    const tipo = String(r?.tipo ?? '').trim();
+    const puntos = r?.puntos;
+    const isPos = isPositiveType(tipo, puntos);
+    const rawEstado = normalizeText(r?.estado);
+    return {
+      id: String(r?.id || '').trim() || createId(),
+      fecha: r?.fecha ? String(r.fecha) : '',
+      curso: String(r?.curso ?? '').trim(),
+      alumno_id: r?.alumno_id !== undefined ? r.alumno_id : '',
+      alumno_nombre: String(r?.alumno_nombre ?? '').trim(),
+      tipo,
+      motivo: String(r?.motivo ?? '').trim(),
+      puntos: puntos !== undefined && puntos !== '' ? puntos : (isPos ? 1 : -1),
+      estado: isPos ? '' : (rawEstado === 'entregado' ? 'entregado' : 'pendiente'),
+      fecha_entrega: r?.fecha_entrega ? String(r.fecha_entrega) : '',
+    };
+  }
+
+  function matchesCourseFilter(curso) {
+    if (state.selectedCourse === ALL_COURSES || !state.selectedCourse) return true;
+    return String(curso || '').trim() === state.selectedCourse;
+  }
+
+  function getActiveCourseLabel() {
+    if (state.selectedCourse === ALL_COURSES || !state.selectedCourse) {
+      return state.courses.length === 1 ? state.courses[0] : 'Todos los cursos';
+    }
+    return state.selectedCourse;
+  }
+
+  function isAnyModalOpen() {
+    return (
+      !els.entryModal.hidden ||
+      !els.positivosModal.hidden ||
+      !els.castigosModal.hidden ||
+      !els.queueModal.hidden
+    );
+  }
+
+  function syncBodyModalLock() {
+    document.body.classList.toggle('modal-open', isAnyModalOpen());
+  }
+
   // =========================================================================
   // Tema (Oscuro por defecto)
   // =========================================================================
@@ -227,9 +339,77 @@
   }
 
   // =========================================================================
-  // Caché local y datos
+  // Caché local, datos y superposición de operaciones locales pendientes
   // =========================================================================
-  function applyDataset(alumnos, motivos, syncedAt) {
+  function applyPayloadToRegistrosList(list, payload) {
+    const accion = normalizeText(payload?.accion || 'crear');
+
+    if (accion === 'quitar_positivo') {
+      const targetId = String(payload?.id || '').trim();
+      let idx = -1;
+      if (targetId) {
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+          if (list[i].id === targetId) {
+            idx = i;
+            break;
+          }
+        }
+      }
+      if (idx === -1) {
+        const key = makeStudentKey(
+          payload?.alumno_id,
+          payload?.alumno_nombre,
+          payload?.curso
+        );
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+          const r = list[i];
+          if (
+            isPositiveType(r.tipo, r.puntos) &&
+            makeStudentKey(r.alumno_id, r.alumno_nombre, r.curso) === key
+          ) {
+            idx = i;
+            break;
+          }
+        }
+      }
+      if (idx !== -1) list.splice(idx, 1);
+      return;
+    }
+
+    if (accion === 'entregar_castigo' || accion === 'reabrir_castigo') {
+      const targetId = String(payload?.id || '').trim();
+      const target = list.find((r) => r.id === targetId);
+      if (target) {
+        if (accion === 'entregar_castigo') {
+          target.estado = 'entregado';
+          target.fecha_entrega = payload.fecha_entrega || new Date().toISOString();
+        } else {
+          target.estado = 'pendiente';
+          target.fecha_entrega = '';
+        }
+      }
+      return;
+    }
+
+    // crear
+    const rec = normalizeRegistro(payload);
+    if (!list.some((r) => r.id === rec.id)) {
+      list.push(rec);
+    }
+  }
+
+  function overlayPendingOps(baseRegistros) {
+    const merged = baseRegistros.map((r) => ({ ...r }));
+    for (const qItem of state.queue) {
+      applyPayloadToRegistrosList(merged, qItem.payload);
+    }
+    for (const undoEntry of state.pendingUndos.values()) {
+      applyPayloadToRegistrosList(merged, undoEntry.payload);
+    }
+    return merged;
+  }
+
+  function applyDataset(alumnos, motivos, registros, syncedAt, hasServerRegistros) {
     state.alumnos = alumnos.map((a) => {
       const nombre = String(a.nombre ?? '').trim();
       const curso = String(a.curso ?? '').trim();
@@ -256,6 +436,14 @@
           puntos: m.puntos,
         }))
       : [];
+
+    if (Array.isArray(registros)) {
+      state.hasServerRegistros = Boolean(hasServerRegistros);
+      const normalized = registros.map(normalizeRegistro);
+      state.registros = overlayPendingOps(normalized);
+    } else if (typeof hasServerRegistros === 'boolean') {
+      state.hasServerRegistros = hasServerRegistros;
+    }
 
     state.lastSyncedAt = syncedAt || null;
 
@@ -287,25 +475,38 @@
     }
   }
 
+  function persistCurrentCache() {
+    const cleanAlumnos = state.alumnos.map((a) => ({
+      id: a.id,
+      curso: a.curso,
+      nombre: a.nombre,
+    }));
+    safeStorageSet(STORAGE_KEYS.CACHE, {
+      alumnos: cleanAlumnos,
+      motivos: state.motivos,
+      registros: state.registros,
+      hasServerRegistros: state.hasServerRegistros,
+      syncedAt: state.lastSyncedAt,
+    });
+  }
+
   function loadCache() {
     const cached = safeStorageGet(STORAGE_KEYS.CACHE);
     if (cached && Array.isArray(cached.alumnos)) {
-      applyDataset(cached.alumnos, cached.motivos || [], cached.syncedAt);
+      applyDataset(
+        cached.alumnos,
+        cached.motivos || [],
+        Array.isArray(cached.registros) ? cached.registros : [],
+        cached.syncedAt,
+        Boolean(cached.hasServerRegistros)
+      );
       return true;
     }
     return false;
   }
 
-  function saveCache(alumnos, motivos, syncedAt) {
-    safeStorageSet(STORAGE_KEYS.CACHE, {
-      alumnos,
-      motivos,
-      syncedAt,
-    });
-  }
-
   // =========================================================================
-  // Cola offline persistente
+  // Cola offline persistente y envío POST
   // =========================================================================
   function loadQueue() {
     const saved = safeStorageGet(STORAGE_KEYS.QUEUE);
@@ -381,9 +582,6 @@
       throw err;
     }
 
-    // Con Google Apps Script en mode: 'no-cors', la respuesta tras el 302 es opaca
-    // (res.type === 'opaque', status === 0, ok === false), lo que indica envío completado.
-    // Si falla la red o hay timeout, fetchWithTimeout rechaza antes de llegar aquí.
     if (res.type === 'opaque') {
       return;
     }
@@ -419,6 +617,37 @@
         }
       }
     }
+  }
+
+  function describeSentPayload(p) {
+    const accion = normalizeText(p.accion || 'crear');
+    if (accion === 'quitar_positivo') {
+      return {
+        tone: 'neutral',
+        title: `✓ Positivo quitado: ${p.alumno_nombre}`,
+        sub: 'Actualizado en Google Sheets (−1)',
+      };
+    }
+    if (accion === 'entregar_castigo') {
+      return {
+        tone: 'pos',
+        title: `✓ Castigo entregado: ${p.alumno_nombre}`,
+        sub: p.motivo || 'Movido a entregados',
+      };
+    }
+    if (accion === 'reabrir_castigo') {
+      return {
+        tone: 'neutral',
+        title: `✓ Devuelto a pendientes: ${p.alumno_nombre}`,
+        sub: p.motivo || '',
+      };
+    }
+    const pos = isPositiveType(p.tipo, p.puntos);
+    return {
+      tone: pos ? 'pos' : 'neg',
+      title: `✓ Guardado: ${p.alumno_nombre}`,
+      sub: `${p.motivo} (${formatPoints(p.puntos, pos)})`,
+    };
   }
 
   async function flushQueue({
@@ -476,12 +705,11 @@
         sentCount === 1 &&
         lastSentItem?.queueId === singleItemId
       ) {
-        const p = lastSentItem.payload;
-        const pos = isPositiveType(p.tipo, p.puntos);
+        const info = describeSentPayload(lastSentItem.payload);
         showStatusToast({
-          tone: pos ? 'pos' : 'neg',
-          title: `✓ Guardado: ${p.alumno_nombre}`,
-          sub: `${p.motivo} (${formatPoints(p.puntos, pos)})`,
+          tone: info.tone,
+          title: info.title,
+          sub: info.sub,
           duration: 2100,
         });
       } else {
@@ -489,8 +717,8 @@
           tone: 'pos',
           title:
             sentCount === 1
-              ? '✓ 1 registro pendiente enviado'
-              : `✓ ${sentCount} registros pendientes enviados`,
+              ? '✓ 1 acción pendiente enviada'
+              : `✓ ${sentCount} acciones pendientes enviadas`,
           sub: failed
             ? `Quedan ${state.queue.length} en cola por error de red.`
             : 'Todo sincronizado con Google Sheets.',
@@ -508,30 +736,29 @@
   }
 
   // =========================================================================
-  // Ventana de "Deshacer" antes de enviar a Google Sheets
+  // Mutaciones optimistas con ventana de "Deshacer" (3,5 s)
   // =========================================================================
-  function scheduleRecordWithUndo(alumno, mode, motivoText) {
-    const isPos = mode === 'positivo';
-    const puntos = isPos ? 1 : -1;
-    const tipo = resolveBackendTipo(mode);
-    const motivo = isPos ? 'Positivo' : motivoText.trim();
-
-    const payload = {
-      curso: alumno.curso,
-      alumno_id: alumno.id,
-      alumno_nombre: alumno.nombre,
-      tipo,
-      motivo,
-      puntos,
-    };
-
+  function scheduleMutationWithUndo({
+    payload,
+    toastTone,
+    toastTitle,
+    toastSub,
+    cancelTitle,
+    applyLocal,
+    revertLocal,
+  }) {
     const undoId = createId();
-    const pts = formatPoints(puntos, isPos);
+
+    if (typeof applyLocal === 'function') {
+      applyLocal();
+      persistCurrentCache();
+      refreshAllVisibleViews();
+    }
 
     const toastEl = createUndoToastElement({
-      tone: isPos ? 'pos' : 'neg',
-      title: `${pts} · ${alumno.nombre}`,
-      sub: `${motivo} · Enviando en breve…`,
+      tone: toastTone,
+      title: toastTitle,
+      sub: toastSub,
       durationMs: UNDO_DELAY_MS,
       onUndo: () => cancelPendingUndo(undoId),
     });
@@ -545,6 +772,8 @@
       payload,
       timerId,
       toastEl,
+      revertLocal,
+      cancelTitle: cancelTitle || 'Acción cancelada',
     });
   }
 
@@ -557,10 +786,18 @@
     dismissToastElement(entry.toastEl);
     vibrate(12);
 
+    if (typeof entry.revertLocal === 'function') {
+      entry.revertLocal();
+      persistCurrentCache();
+      refreshAllVisibleViews();
+    }
+
     showStatusToast({
       tone: 'neutral',
-      title: 'Registro cancelado',
-      sub: `${entry.payload.alumno_nombre} no se envió.`,
+      title: entry.cancelTitle,
+      sub: entry.payload?.alumno_nombre
+        ? `${entry.payload.alumno_nombre} sin cambios.`
+        : 'No se envió ningún cambio.',
       duration: 1900,
     });
   }
@@ -591,6 +828,172 @@
       state.pendingUndos.delete(undoId);
     }
     safeStorageSet(STORAGE_KEYS.QUEUE, state.queue);
+  }
+
+  function scheduleCreateRecord(alumno, mode, motivoText) {
+    const isPos = mode === 'positivo';
+    const puntos = isPos ? 1 : -1;
+    const tipo = resolveBackendTipo(mode);
+    const motivo = isPos ? 'Positivo' : motivoText.trim();
+    const recordId = createId();
+    const fecha = new Date().toISOString();
+    const estado = isPos ? '' : 'pendiente';
+
+    const payload = {
+      accion: 'crear',
+      id: recordId,
+      fecha,
+      curso: alumno.curso,
+      alumno_id: alumno.id,
+      alumno_nombre: alumno.nombre,
+      tipo,
+      motivo,
+      puntos,
+      estado,
+    };
+
+    const localRecord = normalizeRegistro(payload);
+    const pts = formatPoints(puntos, isPos);
+
+    scheduleMutationWithUndo({
+      payload,
+      toastTone: isPos ? 'pos' : 'neg',
+      toastTitle: `${pts} · ${alumno.nombre}`,
+      toastSub: `${motivo} · Enviando en breve…`,
+      cancelTitle: 'Registro cancelado',
+      applyLocal: () => {
+        state.registros.push(localRecord);
+      },
+      revertLocal: () => {
+        state.registros = state.registros.filter((r) => r.id !== recordId);
+      },
+    });
+  }
+
+  function scheduleRemovePositive(studentInfo) {
+    const targetKey = makeStudentKey(
+      studentInfo.alumno_id,
+      studentInfo.nombre,
+      studentInfo.curso
+    );
+
+    let removedIndex = -1;
+    for (let i = state.registros.length - 1; i >= 0; i -= 1) {
+      const r = state.registros[i];
+      if (
+        isPositiveType(r.tipo, r.puntos) &&
+        makeStudentKey(r.alumno_id, r.alumno_nombre, r.curso) === targetKey
+      ) {
+        removedIndex = i;
+        break;
+      }
+    }
+
+    if (removedIndex === -1) return;
+
+    const removedRecord = { ...state.registros[removedIndex] };
+    const payload = {
+      accion: 'quitar_positivo',
+      id: removedRecord.id,
+      alumno_id: removedRecord.alumno_id,
+      alumno_nombre: removedRecord.alumno_nombre || studentInfo.nombre,
+      curso: removedRecord.curso || studentInfo.curso,
+    };
+
+    vibrate(18);
+    scheduleMutationWithUndo({
+      payload,
+      toastTone: 'neutral',
+      toastTitle: `−1 positivo · ${payload.alumno_nombre}`,
+      toastSub: 'Se quitará de Google Sheets en breve…',
+      cancelTitle: 'Positivo restaurado',
+      applyLocal: () => {
+        const idx = state.registros.findIndex((r) => r.id === removedRecord.id);
+        if (idx !== -1) state.registros.splice(idx, 1);
+      },
+      revertLocal: () => {
+        if (!state.registros.some((r) => r.id === removedRecord.id)) {
+          const insertAt = Math.min(removedIndex, state.registros.length);
+          state.registros.splice(insertAt, 0, removedRecord);
+        }
+      },
+    });
+  }
+
+  function scheduleDeliverCastigo(registro) {
+    const prevEstado = registro.estado;
+    const prevFechaEntrega = registro.fecha_entrega;
+    const fechaEntrega = new Date().toISOString();
+
+    const payload = {
+      accion: 'entregar_castigo',
+      id: registro.id,
+      alumno_id: registro.alumno_id,
+      alumno_nombre: registro.alumno_nombre,
+      curso: registro.curso,
+      motivo: registro.motivo,
+      fecha_entrega: fechaEntrega,
+    };
+
+    vibrate(20);
+    scheduleMutationWithUndo({
+      payload,
+      toastTone: 'pos',
+      toastTitle: `Entregado · ${registro.alumno_nombre}`,
+      toastSub: `${registro.motivo} · Guardando en breve…`,
+      cancelTitle: 'Entrega cancelada',
+      applyLocal: () => {
+        const rec = state.registros.find((r) => r.id === registro.id);
+        if (rec) {
+          rec.estado = 'entregado';
+          rec.fecha_entrega = fechaEntrega;
+        }
+      },
+      revertLocal: () => {
+        const rec = state.registros.find((r) => r.id === registro.id);
+        if (rec) {
+          rec.estado = prevEstado || 'pendiente';
+          rec.fecha_entrega = prevFechaEntrega || '';
+        }
+      },
+    });
+  }
+
+  function scheduleReopenCastigo(registro) {
+    const prevEstado = registro.estado;
+    const prevFechaEntrega = registro.fecha_entrega;
+
+    const payload = {
+      accion: 'reabrir_castigo',
+      id: registro.id,
+      alumno_id: registro.alumno_id,
+      alumno_nombre: registro.alumno_nombre,
+      curso: registro.curso,
+      motivo: registro.motivo,
+    };
+
+    vibrate(15);
+    scheduleMutationWithUndo({
+      payload,
+      toastTone: 'neutral',
+      toastTitle: `A pendientes · ${registro.alumno_nombre}`,
+      toastSub: `${registro.motivo} · Guardando en breve…`,
+      cancelTitle: 'Cambio cancelado',
+      applyLocal: () => {
+        const rec = state.registros.find((r) => r.id === registro.id);
+        if (rec) {
+          rec.estado = 'pendiente';
+          rec.fecha_entrega = '';
+        }
+      },
+      revertLocal: () => {
+        const rec = state.registros.find((r) => r.id === registro.id);
+        if (rec) {
+          rec.estado = prevEstado || 'entregado';
+          rec.fecha_entrega = prevFechaEntrega || '';
+        }
+      },
+    });
   }
 
   // =========================================================================
@@ -640,20 +1043,25 @@
       }
 
       const syncedAt = Date.now();
-      saveCache(data.alumnos, data.motivos || [], syncedAt);
-      applyDataset(data.alumnos, data.motivos || [], syncedAt);
-
-      renderHome();
-
-      if (state.entryMode && !els.entryModal.hidden) {
-        updateAutocompleteMatches();
-      }
+      const hasServerRegs = Array.isArray(data.registros);
+      applyDataset(
+        data.alumnos,
+        data.motivos || [],
+        hasServerRegs ? data.registros : null,
+        syncedAt,
+        hasServerRegs
+      );
+      persistCurrentCache();
+      refreshAllVisibleViews();
 
       if (!silent) {
+        const regText = hasServerRegs
+          ? ` · ${state.registros.length} registros`
+          : '';
         showStatusToast({
           tone: 'neutral',
           title: 'Datos actualizados',
-          sub: `${state.alumnos.length} alumnos cargados`,
+          sub: `${state.alumnos.length} alumnos${regText}`,
           duration: 2200,
         });
       }
@@ -666,7 +1074,7 @@
         showStatusToast({
           tone: 'amber',
           title: 'No se pudo sincronizar',
-          sub: 'Se mantienen los alumnos en caché.',
+          sub: 'Se mantienen los datos en caché.',
           duration: 3000,
         });
       }
@@ -684,7 +1092,23 @@
   }
 
   // =========================================================================
-  // Renderizado de pantalla principal y cursos
+  // Refresco unificado de vistas
+  // =========================================================================
+  function refreshAllVisibleViews() {
+    renderHome();
+    if (state.entryMode && !els.entryModal.hidden) {
+      updateAutocompleteMatches();
+    }
+    if (!els.positivosModal.hidden) {
+      renderPositivosModal();
+    }
+    if (!els.castigosModal.hidden) {
+      renderCastigosModal();
+    }
+  }
+
+  // =========================================================================
+  // Pantalla principal, cursos y contadores
   // =========================================================================
   function updateSyncStatus(customText) {
     if (customText) {
@@ -716,11 +1140,31 @@
     return state.alumnos.filter((a) => a.curso === state.selectedCourse);
   }
 
+  function getHomeCounts() {
+    let totalPositivos = 0;
+    let castigosPendientes = 0;
+
+    for (const r of state.registros) {
+      if (!matchesCourseFilter(r.curso)) continue;
+      if (isPositiveType(r.tipo, r.puntos)) {
+        totalPositivos += 1;
+      } else if (r.estado !== 'entregado') {
+        castigosPendientes += 1;
+      }
+    }
+
+    return { totalPositivos, castigosPendientes };
+  }
+
   function renderHome() {
     els.statePanel.hidden = true;
     els.heroActions.hidden = false;
 
     renderCourseTabs();
+
+    const { totalPositivos, castigosPendientes } = getHomeCounts();
+    els.positivosCountBadge.textContent = `${totalPositivos}`;
+    els.castigosPendingBadge.textContent = `${castigosPendientes}`;
 
     const pool = getActivePool();
     if (state.alumnos.length === 0) {
@@ -765,7 +1209,7 @@
         if (state.selectedCourse === course) return;
         state.selectedCourse = course;
         safeStorageSet(STORAGE_KEYS.COURSE, course);
-        renderHome();
+        refreshAllVisibleViews();
       });
 
       fragment.appendChild(btn);
@@ -840,9 +1284,8 @@
     updateAutocompleteMatches();
 
     els.entryModal.hidden = false;
-    document.body.classList.add('modal-open');
+    syncBodyModalLock();
 
-    // Foco inmediato en el campo de alumno para empezar a escribir al instante
     requestAnimationFrame(() => {
       els.autocompleteInput.focus();
     });
@@ -853,24 +1296,18 @@
     state.entryMode = null;
     state.selectedStudent = null;
     state.entryQuery = '';
-    if (els.queueModal.hidden) {
-      document.body.classList.remove('modal-open');
-    }
+    syncBodyModalLock();
   }
 
-  function scoreStudentMatch(alumno, tokens) {
-    // Prioriza coincidencias al inicio de nombre, 1º apellido o 2º apellido
+  function matchesTokens(normText, words, normCurso, tokens, includeCurso) {
     let score = 0;
     for (const tok of tokens) {
-      const startsWord = alumno._words.some((w) => w.startsWith(tok));
+      const startsWord = words.some((w) => w.startsWith(tok));
       if (startsWord) {
         score += 2;
-      } else if (alumno._normNombre.includes(tok)) {
+      } else if (normText.includes(tok)) {
         score += 1;
-      } else if (
-        state.selectedCourse === ALL_COURSES &&
-        alumno._normCurso.includes(tok)
-      ) {
+      } else if (includeCurso && normCurso.includes(tok)) {
         score += 0.5;
       } else {
         return -1;
@@ -893,9 +1330,16 @@
         .slice(0, MAX_SUGGESTIONS);
     }
 
+    const includeCurso = state.selectedCourse === ALL_COURSES;
     const scored = [];
     for (const alumno of pool) {
-      const score = scoreStudentMatch(alumno, tokens);
+      const score = matchesTokens(
+        alumno._normNombre,
+        alumno._words,
+        alumno._normCurso,
+        tokens,
+        includeCurso
+      );
       if (score > 0) {
         scored.push({ alumno, score });
       }
@@ -911,18 +1355,17 @@
     return scored.slice(0, MAX_SUGGESTIONS).map((item) => item.alumno);
   }
 
-  function buildHighlightedNameNode(fullName, query) {
+  function buildHighlightedTextNode(fullText, query, className) {
     const container = document.createElement('span');
-    container.className = 'autocomplete-name';
+    container.className = className;
 
     const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
     if (tokens.length === 0) {
-      container.textContent = fullName;
+      container.textContent = fullText;
       return container;
     }
 
-    // Mapeamos cada carácter del nombre original a su versión normalizada (sin tildes)
-    const chars = Array.from(fullName);
+    const chars = Array.from(fullText);
     const normChars = chars.map((ch) =>
       ch
         .normalize('NFD')
@@ -932,7 +1375,6 @@
     const normJoined = normChars.join('');
     const highlightFlags = new Array(chars.length).fill(false);
 
-    // Construimos mapa de índices desde normJoined hacia chars
     const idxMap = [];
     for (let i = 0; i < normChars.length; i += 1) {
       for (let k = 0; k < normChars[i].length; k += 1) {
@@ -984,7 +1426,6 @@
   function renderAutocompleteList() {
     els.autocompleteList.textContent = '';
 
-    // Si en modo castigo ya hay alumno elegido, ocultamos sugerencias
     if (state.entryMode === 'castigo' && state.selectedStudent) {
       els.autocompleteList.hidden = true;
       return;
@@ -1027,7 +1468,9 @@
 
       const textWrap = document.createElement('span');
       textWrap.className = 'autocomplete-text';
-      textWrap.appendChild(buildHighlightedNameNode(alumno.nombre, state.entryQuery));
+      textWrap.appendChild(
+        buildHighlightedTextNode(alumno.nombre, state.entryQuery, 'autocomplete-name')
+      );
 
       if (alumno.curso) {
         const courseEl = document.createElement('span');
@@ -1057,11 +1500,10 @@
 
     if (state.entryMode === 'positivo') {
       closeEntryModal();
-      scheduleRecordWithUndo(alumno, 'positivo', 'Positivo');
+      scheduleCreateRecord(alumno, 'positivo', 'Positivo');
       return;
     }
 
-    // Modo castigo: fijamos el alumno y pasamos el foco a escribir el castigo a mano
     state.selectedStudent = alumno;
     els.selectedStudentAvatar.textContent = getInitials(alumno.nombre);
     els.selectedStudentName.textContent = alumno.nombre;
@@ -1092,7 +1534,6 @@
   function submitCastigo() {
     if (state.entryMode !== 'castigo') return;
 
-    // Si aún no pulsó un alumno pero hay una coincidencia única filtrada, seleccionarla
     if (!state.selectedStudent) {
       if (state.entryQuery.trim() && state.entryMatches.length === 1) {
         handleStudentPick(state.entryMatches[0]);
@@ -1113,12 +1554,362 @@
     const student = state.selectedStudent;
     vibrate(22);
     closeEntryModal();
-    scheduleRecordWithUndo(student, 'castigo', texto);
+    scheduleCreateRecord(student, 'castigo', texto);
   }
 
   function showCastigoError(msg) {
     els.castigoError.textContent = msg;
     els.castigoError.hidden = false;
+  }
+
+  // =========================================================================
+  // Modal de Positivos: Buscador + Ranking + Quitar (−1)
+  // =========================================================================
+  function openPositivosModal() {
+    state.positivosQuery = '';
+    els.positivosSearchInput.value = '';
+    els.positivosSearchClear.hidden = true;
+
+    renderPositivosModal();
+    els.positivosModal.hidden = false;
+    syncBodyModalLock();
+    els.positivosModalClose.focus({ preventScroll: true });
+  }
+
+  function closePositivosModal() {
+    els.positivosModal.hidden = true;
+    state.positivosQuery = '';
+    syncBodyModalLock();
+  }
+
+  function buildPositivosRankingData() {
+    const map = new Map();
+
+    // Sembrar todos los alumnos del curso activo para poder buscarlos aunque lleven 0
+    for (const a of getActivePool()) {
+      const key = makeStudentKey(a.id, a.nombre, a.curso);
+      map.set(key, {
+        key,
+        alumno_id: a.id,
+        nombre: a.nombre,
+        curso: a.curso,
+        _normNombre: a._normNombre,
+        _normCurso: a._normCurso,
+        _words: a._words,
+        count: 0,
+      });
+    }
+
+    // Contar positivos desde state.registros
+    let totalPositivos = 0;
+    for (const r of state.registros) {
+      if (!matchesCourseFilter(r.curso)) continue;
+      if (!isPositiveType(r.tipo, r.puntos)) continue;
+
+      totalPositivos += 1;
+      const key = makeStudentKey(r.alumno_id, r.alumno_nombre, r.curso);
+      let entry = map.get(key);
+      if (!entry) {
+        const normNombre = normalizeText(r.alumno_nombre);
+        entry = {
+          key,
+          alumno_id: r.alumno_id,
+          nombre: r.alumno_nombre || 'Alumno',
+          curso: r.curso,
+          _normNombre: normNombre,
+          _normCurso: normalizeText(r.curso),
+          _words: normNombre.replace(/,/g, ' ').split(/\s+/).filter(Boolean),
+          count: 0,
+        };
+        map.set(key, entry);
+      }
+      entry.count += 1;
+    }
+
+    const allEntries = Array.from(map.values()).sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
+    });
+
+    // Asignar puesto de ranking a los que tienen >= 1 positivo
+    let rankCounter = 0;
+    for (const entry of allEntries) {
+      if (entry.count > 0) {
+        rankCounter += 1;
+        entry.rank = rankCounter;
+      } else {
+        entry.rank = null;
+      }
+    }
+
+    return { allEntries, totalPositivos, withPositivesCount: rankCounter };
+  }
+
+  function renderPositivosModal() {
+    const { allEntries, totalPositivos, withPositivesCount } =
+      buildPositivosRankingData();
+
+    els.positivosBackendNote.hidden =
+      state.hasServerRegistros || state.isSyncing || state.alumnos.length === 0;
+
+    els.positivosModalSubtitle.textContent = `${getActiveCourseLabel()} · ${totalPositivos} positivo${totalPositivos === 1 ? '' : 's'} (${withPositivesCount} alumno${withPositivesCount === 1 ? '' : 's'})`;
+
+    const query = state.positivosQuery;
+    const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
+    const includeCurso = state.selectedCourse === ALL_COURSES;
+
+    let visible;
+    if (tokens.length === 0) {
+      visible = allEntries.filter((e) => e.count > 0);
+    } else {
+      visible = allEntries.filter(
+        (e) =>
+          matchesTokens(
+            e._normNombre,
+            e._words,
+            e._normCurso,
+            tokens,
+            includeCurso
+          ) > 0
+      );
+    }
+
+    els.positivosRankingList.textContent = '';
+
+    if (visible.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'autocomplete-empty';
+      li.textContent =
+        tokens.length > 0
+          ? `No se encontró ningún alumno con «${query}».`
+          : 'Todavía no hay alumnos con positivos en este filtro.';
+      els.positivosRankingList.appendChild(li);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const entry of visible) {
+      const li = document.createElement('li');
+      li.className = 'ranking-item';
+
+      const left = document.createElement('div');
+      left.className = 'ranking-left';
+
+      const posEl = document.createElement('span');
+      const rankClass =
+        entry.rank === 1
+          ? ' rank-1'
+          : entry.rank === 2
+            ? ' rank-2'
+            : entry.rank === 3
+              ? ' rank-3'
+              : '';
+      posEl.className = `ranking-pos${rankClass}`;
+      posEl.textContent = entry.rank ? `#${entry.rank}` : '—';
+
+      const meta = document.createElement('div');
+      meta.className = 'ranking-meta';
+
+      const nameNode = buildHighlightedTextNode(
+        entry.nombre,
+        query,
+        'ranking-name'
+      );
+      meta.appendChild(nameNode);
+
+      if (entry.curso) {
+        const courseEl = document.createElement('div');
+        courseEl.className = 'ranking-course';
+        courseEl.textContent = entry.curso;
+        meta.appendChild(courseEl);
+      }
+
+      left.append(posEl, meta);
+
+      const right = document.createElement('div');
+      right.className = 'ranking-right';
+
+      const countEl = document.createElement('span');
+      countEl.className = `ranking-count${entry.count === 0 ? ' is-zero' : ''}`;
+      countEl.textContent = entry.count > 0 ? `+${entry.count}` : '0';
+      right.appendChild(countEl);
+
+      if (entry.count > 0) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn-remove-pos';
+        removeBtn.textContent = '−1';
+        removeBtn.title = `Quitar 1 positivo a ${entry.nombre}`;
+        removeBtn.setAttribute('aria-label', `Quitar 1 positivo a ${entry.nombre}`);
+        removeBtn.addEventListener('click', () => scheduleRemovePositive(entry));
+        right.appendChild(removeBtn);
+      }
+
+      li.append(left, right);
+      fragment.appendChild(li);
+    }
+
+    els.positivosRankingList.appendChild(fragment);
+  }
+
+  // =========================================================================
+  // Modal de Castigos: Pendientes y Entregados
+  // =========================================================================
+  function openCastigosModal(initialTab = 'pendientes') {
+    state.castigosTab = initialTab;
+    state.castigosQuery = '';
+    els.castigosSearchInput.value = '';
+    els.castigosSearchClear.hidden = true;
+
+    renderCastigosModal();
+    els.castigosModal.hidden = false;
+    syncBodyModalLock();
+    els.castigosModalClose.focus({ preventScroll: true });
+  }
+
+  function closeCastigosModal() {
+    els.castigosModal.hidden = true;
+    state.castigosQuery = '';
+    syncBodyModalLock();
+  }
+
+  function renderCastigosModal() {
+    els.castigosBackendNote.hidden =
+      state.hasServerRegistros || state.isSyncing || state.alumnos.length === 0;
+
+    els.castigosModalSubtitle.textContent = getActiveCourseLabel();
+
+    const pendientes = [];
+    const entregados = [];
+
+    for (const r of state.registros) {
+      if (!matchesCourseFilter(r.curso)) continue;
+      if (isPositiveType(r.tipo, r.puntos)) continue;
+
+      if (r.estado === 'entregado') {
+        entregados.push(r);
+      } else {
+        pendientes.push(r);
+      }
+    }
+
+    pendientes.sort((a, b) => parseTimestamp(b.fecha) - parseTimestamp(a.fecha));
+    entregados.sort(
+      (a, b) =>
+        (parseTimestamp(b.fecha_entrega) || parseTimestamp(b.fecha)) -
+        (parseTimestamp(a.fecha_entrega) || parseTimestamp(a.fecha))
+    );
+
+    els.tabPendientesCount.textContent = `${pendientes.length}`;
+    els.tabEntregadosCount.textContent = `${entregados.length}`;
+
+    const isPendingTab = state.castigosTab === 'pendientes';
+    els.tabCastigosPendientes.setAttribute(
+      'aria-selected',
+      isPendingTab ? 'true' : 'false'
+    );
+    els.tabCastigosEntregados.setAttribute(
+      'aria-selected',
+      isPendingTab ? 'false' : 'true'
+    );
+
+    const activeList = isPendingTab ? pendientes : entregados;
+    const query = state.castigosQuery;
+    const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
+
+    const filtered =
+      tokens.length === 0
+        ? activeList
+        : activeList.filter((r) => {
+            const haystack = normalizeText(
+              `${r.alumno_nombre} ${r.motivo} ${r.curso}`
+            );
+            return tokens.every((tok) => haystack.includes(tok));
+          });
+
+    els.castigosList.textContent = '';
+
+    if (filtered.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'autocomplete-empty';
+      if (tokens.length > 0) {
+        li.textContent = `No hay castigos que coincidan con «${query}».`;
+      } else if (isPendingTab) {
+        li.textContent = 'No hay castigos pendientes. ¡Todo al día!';
+      } else {
+        li.textContent = 'Todavía no hay castigos marcados como entregados.';
+      }
+      els.castigosList.appendChild(li);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const r of filtered) {
+      const li = document.createElement('li');
+      li.className = `castigo-card ${isPendingTab ? 'castigo-card-pending' : 'castigo-card-delivered'}`;
+
+      const top = document.createElement('div');
+      top.className = 'castigo-top';
+
+      const studentWrap = document.createElement('div');
+      studentWrap.className = 'castigo-student';
+
+      const nameEl = buildHighlightedTextNode(
+        r.alumno_nombre || 'Alumno',
+        query,
+        'castigo-name'
+      );
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'castigo-meta';
+      const dateStr = formatShortDateTime(r.fecha);
+      metaEl.textContent = [r.curso, dateStr].filter(Boolean).join(' · ');
+
+      studentWrap.append(nameEl, metaEl);
+      top.appendChild(studentWrap);
+
+      const motivoEl = document.createElement('p');
+      motivoEl.className = 'castigo-motivo';
+      motivoEl.appendChild(
+        buildHighlightedTextNode(r.motivo || 'Sin motivo', query, '')
+      );
+
+      const footer = document.createElement('div');
+      footer.className = 'castigo-footer';
+
+      if (isPendingTab) {
+        const deliverBtn = document.createElement('button');
+        deliverBtn.type = 'button';
+        deliverBtn.className = 'btn-deliver';
+        deliverBtn.textContent = '✓ Entregar';
+        deliverBtn.setAttribute(
+          'aria-label',
+          `Marcar como entregado el castigo de ${r.alumno_nombre}`
+        );
+        deliverBtn.addEventListener('click', () => scheduleDeliverCastigo(r));
+        footer.appendChild(deliverBtn);
+      } else {
+        const deliveredInfo = document.createElement('span');
+        deliveredInfo.className = 'castigo-delivered-date';
+        const deliveredStr = formatShortDateTime(r.fecha_entrega);
+        deliveredInfo.textContent = deliveredStr
+          ? `Entregado · ${deliveredStr}`
+          : 'Entregado';
+
+        const reopenBtn = document.createElement('button');
+        reopenBtn.type = 'button';
+        reopenBtn.className = 'btn-reopen';
+        reopenBtn.textContent = 'Devolver a pendiente';
+        reopenBtn.addEventListener('click', () => scheduleReopenCastigo(r));
+
+        footer.append(deliveredInfo, reopenBtn);
+      }
+
+      li.append(top, motivoEl, footer);
+      fragment.appendChild(li);
+    }
+
+    els.castigosList.appendChild(fragment);
   }
 
   // =========================================================================
@@ -1157,15 +1948,13 @@
   function openQueueModal() {
     renderQueueModalList();
     els.queueModal.hidden = false;
-    document.body.classList.add('modal-open');
+    syncBodyModalLock();
     els.queueModalClose.focus({ preventScroll: true });
   }
 
   function closeQueueModal() {
     els.queueModal.hidden = true;
-    if (els.entryModal.hidden) {
-      document.body.classList.remove('modal-open');
-    }
+    syncBodyModalLock();
   }
 
   function renderQueueModalList() {
@@ -1174,7 +1963,7 @@
 
     for (const item of state.queue) {
       const p = item.payload;
-      const pos = isPositiveType(p.tipo, p.puntos);
+      const accion = normalizeText(p.accion || 'crear');
 
       const li = document.createElement('li');
       li.className = 'queue-item';
@@ -1184,27 +1973,45 @@
 
       const title = document.createElement('div');
       title.className = 'queue-item-title';
-      title.textContent = `${p.alumno_nombre} (${p.curso})`;
+      title.textContent = p.curso
+        ? `${p.alumno_nombre} (${p.curso})`
+        : p.alumno_nombre || 'Registro';
 
       const sub = document.createElement('div');
       sub.className = 'queue-item-sub';
 
-      const ptsSpan = document.createElement('span');
-      ptsSpan.className = pos ? 'queue-item-points-pos' : 'queue-item-points-neg';
-      ptsSpan.textContent = formatPoints(p.puntos, pos);
+      const badgeSpan = document.createElement('span');
+      let detailText = '';
 
-      sub.append(
-        ptsSpan,
-        document.createTextNode(` · ${p.motivo} · ${formatTime(item.createdAt)}`)
-      );
+      if (accion === 'quitar_positivo') {
+        badgeSpan.className = 'queue-item-points-neg';
+        badgeSpan.textContent = 'Quitar +1';
+        detailText = ` · ${formatTime(item.createdAt)}`;
+      } else if (accion === 'entregar_castigo') {
+        badgeSpan.className = 'queue-item-points-pos';
+        badgeSpan.textContent = 'Entregar';
+        detailText = ` · ${p.motivo || 'Castigo'} · ${formatTime(item.createdAt)}`;
+      } else if (accion === 'reabrir_castigo') {
+        badgeSpan.className = 'queue-item-points-neg';
+        badgeSpan.textContent = 'Reabrir';
+        detailText = ` · ${p.motivo || 'Castigo'} · ${formatTime(item.createdAt)}`;
+      } else {
+        const pos = isPositiveType(p.tipo, p.puntos);
+        badgeSpan.className = pos
+          ? 'queue-item-points-pos'
+          : 'queue-item-points-neg';
+        badgeSpan.textContent = formatPoints(p.puntos, pos);
+        detailText = ` · ${p.motivo} · ${formatTime(item.createdAt)}`;
+      }
 
+      sub.append(badgeSpan, document.createTextNode(detailText));
       meta.append(title, sub);
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'queue-delete-btn';
       delBtn.title = 'Descartar este registro';
-      delBtn.setAttribute('aria-label', `Descartar registro de ${p.alumno_nombre}`);
+      delBtn.setAttribute('aria-label', `Descartar acción de ${p.alumno_nombre}`);
       delBtn.innerHTML =
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
       delBtn.addEventListener('click', () => {
@@ -1300,9 +2107,13 @@
     els.syncBtn.addEventListener('click', () => syncData({ silent: false }));
     els.themeBtn.addEventListener('click', toggleTheme);
 
-    // Botones principales gigantes (+ / −)
+    // Botones principales (+ / −) y botones inferiores (Ver positivos / Ver castigos)
     els.btnPositivo.addEventListener('click', () => openEntryModal('positivo'));
     els.btnCastigo.addEventListener('click', () => openEntryModal('castigo'));
+    els.btnViewPositivos.addEventListener('click', openPositivosModal);
+    els.btnViewCastigos.addEventListener('click', () =>
+      openCastigosModal('pendientes')
+    );
 
     // Modal de entrada
     els.entryModalClose.addEventListener('click', closeEntryModal);
@@ -1358,7 +2169,6 @@
       if (!els.castigoError.hidden) els.castigoError.hidden = true;
     });
 
-    // Enviar castigo con Enter (Shift+Enter para salto de línea)
     els.castigoInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
@@ -1373,6 +2183,52 @@
       } else if (state.entryMatches[state.entryActiveIndex]) {
         handleStudentPick(state.entryMatches[state.entryActiveIndex]);
       }
+    });
+
+    // Modal de positivos y ranking
+    els.positivosModalClose.addEventListener('click', closePositivosModal);
+    els.positivosModal.addEventListener('click', (e) => {
+      if (e.target === els.positivosModal) closePositivosModal();
+    });
+    els.positivosSearchInput.addEventListener('input', (e) => {
+      state.positivosQuery = e.target.value;
+      els.positivosSearchClear.hidden = state.positivosQuery.length === 0;
+      renderPositivosModal();
+    });
+    els.positivosSearchClear.addEventListener('click', () => {
+      state.positivosQuery = '';
+      els.positivosSearchInput.value = '';
+      els.positivosSearchClear.hidden = true;
+      renderPositivosModal();
+      els.positivosSearchInput.focus();
+    });
+
+    // Modal de castigos
+    els.castigosModalClose.addEventListener('click', closeCastigosModal);
+    els.castigosModal.addEventListener('click', (e) => {
+      if (e.target === els.castigosModal) closeCastigosModal();
+    });
+    els.tabCastigosPendientes.addEventListener('click', () => {
+      if (state.castigosTab === 'pendientes') return;
+      state.castigosTab = 'pendientes';
+      renderCastigosModal();
+    });
+    els.tabCastigosEntregados.addEventListener('click', () => {
+      if (state.castigosTab === 'entregados') return;
+      state.castigosTab = 'entregados';
+      renderCastigosModal();
+    });
+    els.castigosSearchInput.addEventListener('input', (e) => {
+      state.castigosQuery = e.target.value;
+      els.castigosSearchClear.hidden = state.castigosQuery.length === 0;
+      renderCastigosModal();
+    });
+    els.castigosSearchClear.addEventListener('click', () => {
+      state.castigosQuery = '';
+      els.castigosSearchInput.value = '';
+      els.castigosSearchClear.hidden = true;
+      renderCastigosModal();
+      els.castigosSearchInput.focus();
     });
 
     // Cola offline
@@ -1392,18 +2248,14 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (!els.entryModal.hidden) closeEntryModal();
+        else if (!els.positivosModal.hidden) closePositivosModal();
+        else if (!els.castigosModal.hidden) closeCastigosModal();
         else if (!els.queueModal.hidden) closeQueueModal();
         return;
       }
 
-      // Si no hay modal abierto y no se está escribiendo en ningún campo: '+' o '-'
       const tag = document.activeElement?.tagName;
-      if (
-        els.entryModal.hidden &&
-        els.queueModal.hidden &&
-        tag !== 'INPUT' &&
-        tag !== 'TEXTAREA'
-      ) {
+      if (!isAnyModalOpen() && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         if (e.key === '+' || e.key.toLowerCase() === 'p') {
           e.preventDefault();
           openEntryModal('positivo');
@@ -1429,7 +2281,6 @@
       updateSyncStatus();
     });
 
-    // Si el usuario cierra la app durante la ventana de Deshacer, no perder el registro
     window.addEventListener('pagehide', () => {
       commitAllPendingUndosToStorage();
     });
@@ -1472,7 +2323,6 @@
     renderHome();
     updateSyncStatus();
 
-    // Siempre lanzamos GET al cargar (silencioso si ya había caché)
     syncData({ silent: hasCache });
 
     if (state.queue.length > 0 && navigator.onLine) {

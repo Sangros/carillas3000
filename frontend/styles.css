@@ -38,6 +38,10 @@
   --amber-bg: rgba(245, 158, 11, 0.14);
   --amber-border: rgba(245, 158, 11, 0.38);
 
+  --gold: #facc15;
+  --silver: #cbd5e1;
+  --bronze: #fb923c;
+
   --shadow-lg: 0 22px 54px rgba(0, 0, 0, 0.58);
   --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.45);
   --backdrop: rgba(4, 7, 13, 0.76);
@@ -46,10 +50,10 @@
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 22px;
-  --radius-xl: 28px;
+  --radius-xl: 26px;
   --radius-full: 9999px;
 
-  --max-width: 820px;
+  --max-width: 840px;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
@@ -88,6 +92,10 @@ html[data-theme="light"] {
   --amber-text: #b45309;
   --amber-bg: rgba(217, 119, 6, 0.12);
   --amber-border: rgba(217, 119, 6, 0.35);
+
+  --gold: #ca8a04;
+  --silver: #64748b;
+  --bronze: #c2410c;
 
   --shadow-lg: 0 22px 54px rgba(15, 23, 42, 0.18);
   --shadow-toast: 0 12px 30px rgba(15, 23, 42, 0.16);
@@ -449,7 +457,7 @@ html[data-theme="light"] .icon-sun {
 }
 
 /* ==========================================================================
-   Pantalla Principal: Dos Botones Gigantes (+ Positivo / − Castigo)
+   Pantalla Principal: Dos Bloques (+ Positivo / − Castigo) + Botón Inferior
    ========================================================================== */
 
 .main-content {
@@ -457,7 +465,7 @@ html[data-theme="light"] .icon-sun {
   width: 100%;
   max-width: var(--max-width);
   margin: 0 auto;
-  padding: 20px 16px calc(92px + env(safe-area-inset-bottom));
+  padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -466,7 +474,7 @@ html[data-theme="light"] .icon-sun {
 .hero-actions {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 18px;
   width: 100%;
 }
 
@@ -477,15 +485,22 @@ html[data-theme="light"] .icon-sun {
   }
 }
 
+.hero-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
 .hero-btn {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 200px;
-  padding: 28px 20px;
+  gap: 6px;
+  min-height: 158px;
+  padding: 22px 18px;
   border-radius: var(--radius-xl);
   text-align: center;
   transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
@@ -493,8 +508,9 @@ html[data-theme="light"] .icon-sun {
 
 @media (min-width: 600px) {
   .hero-btn {
-    min-height: 290px;
-    padding: 36px 24px;
+    min-height: 248px;
+    padding: 32px 24px;
+    gap: 8px;
   }
 }
 
@@ -525,24 +541,24 @@ html[data-theme="light"] .icon-sun {
 }
 
 .hero-symbol {
-  width: 82px;
-  height: 82px;
-  border-radius: 24px;
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 56px;
+  font-size: 48px;
   font-weight: 800;
   line-height: 1;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 @media (min-width: 600px) {
   .hero-symbol {
-    width: 96px;
-    height: 96px;
-    font-size: 64px;
-    border-radius: 28px;
+    width: 90px;
+    height: 90px;
+    font-size: 60px;
+    border-radius: 26px;
   }
 }
 
@@ -559,9 +575,15 @@ html[data-theme="light"] .icon-sun {
 }
 
 .hero-label {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+@media (min-width: 600px) {
+  .hero-label {
+    font-size: 25px;
+  }
 }
 
 .hero-btn-pos .hero-label {
@@ -573,13 +595,86 @@ html[data-theme="light"] .icon-sun {
 }
 
 .hero-hint {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--text-muted);
   font-weight: 500;
 }
 
+/* Botones secundarios debajo de cada botón gigante */
+.hero-sub-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 15px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+.hero-sub-btn:active {
+  transform: scale(0.98);
+}
+
+.hero-sub-btn-pos:hover {
+  background: var(--pos-bg);
+  border-color: var(--pos-border);
+}
+
+.hero-sub-btn-neg:hover {
+  background: var(--neg-bg);
+  border-color: var(--neg-border);
+}
+
+.hero-sub-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.hero-sub-btn-pos .hero-sub-left .icon {
+  color: var(--pos-text);
+}
+
+.hero-sub-btn-neg .hero-sub-left .icon {
+  color: var(--neg-text);
+}
+
+.hero-sub-badge {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.hero-sub-badge-pos {
+  background: var(--pos-bg);
+  border: 1px solid var(--pos-border);
+  color: var(--pos-text);
+}
+
+.hero-sub-badge-neg {
+  background: var(--neg-bg);
+  border: 1px solid var(--neg-border);
+  color: var(--neg-text);
+}
+
 .hero-footer-meta {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
   text-align: center;
   font-size: 12.5px;
   color: var(--text-dim);
@@ -610,7 +705,7 @@ html[data-theme="light"] .icon-sun {
 }
 
 /* ==========================================================================
-   Modales (Entrada rápida anclada arriba para teclado móvil + Cola)
+   Modales
    ========================================================================== */
 
 .modal-backdrop {
@@ -640,7 +735,7 @@ html[data-theme="light"] .icon-sun {
 
   .modal-backdrop-top {
     align-items: flex-start;
-    padding-top: 8vh;
+    padding-top: 6vh;
   }
 }
 
@@ -666,6 +761,10 @@ html[data-theme="light"] .icon-sun {
   animation: modal-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.modal-sheet-wide {
+  max-width: 620px;
+}
+
 .modal-sheet-entry.mode-pos {
   border-top: 3px solid var(--pos);
 }
@@ -681,7 +780,7 @@ html[data-theme="light"] .icon-sun {
 @media (min-width: 640px) {
   .modal-sheet {
     border-radius: 22px;
-    max-height: 84dvh;
+    max-height: 86dvh;
     padding-bottom: 0;
     animation: modal-pop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -771,9 +870,30 @@ html[data-theme="light"] .icon-sun {
   overscroll-behavior: contain;
 }
 
+.list-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .modal-footer {
   padding: 12px 16px 16px;
   border-top: 1px solid var(--border);
+}
+
+.info-callout {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.info-callout code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
 }
 
 /* ==========================================================================
@@ -817,13 +937,13 @@ html[data-theme="light"] .icon-sun {
 
 .text-input {
   width: 100%;
-  min-height: 50px;
-  padding: 12px 14px;
+  min-height: 48px;
+  padding: 11px 14px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
-  font-size: 16px;
+  font-size: 15.5px;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -885,7 +1005,7 @@ html[data-theme="light"] .icon-sun {
   height: 17px;
 }
 
-/* Lista de sugerencias de autocompletado */
+/* Sugerencias de autocompletado */
 .autocomplete-list {
   list-style: none;
   margin: 0;
@@ -1029,7 +1149,7 @@ html[data-theme="light"] .icon-sun {
 }
 
 .autocomplete-empty {
-  padding: 16px 12px;
+  padding: 20px 14px;
   border-radius: var(--radius-md);
   border: 1px dashed var(--border-strong);
   color: var(--text-muted);
@@ -1099,6 +1219,312 @@ html[data-theme="light"] .icon-sun {
 .btn-submit-neg:hover {
   background: var(--neg-strong);
   border-color: var(--neg-strong);
+}
+
+/* ==========================================================================
+   Modal de Ranking de Positivos
+   ========================================================================== */
+
+.ranking-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.ranking-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ranking-pos {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-pos.rank-1 {
+  background: rgba(250, 204, 21, 0.16);
+  border-color: rgba(250, 204, 21, 0.45);
+  color: var(--gold);
+}
+
+.ranking-pos.rank-2 {
+  background: rgba(203, 213, 225, 0.15);
+  border-color: rgba(203, 213, 225, 0.4);
+  color: var(--silver);
+}
+
+.ranking-pos.rank-3 {
+  background: rgba(251, 146, 60, 0.15);
+  border-color: rgba(251, 146, 60, 0.42);
+  color: var(--bronze);
+}
+
+.ranking-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.ranking-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ranking-course {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.ranking-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.ranking-count {
+  min-width: 40px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  background: var(--pos-bg);
+  border: 1px solid var(--pos-border);
+  color: var(--pos-text);
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-count.is-zero {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+  color: var(--text-dim);
+}
+
+.btn-remove-pos {
+  min-width: 44px;
+  min-height: 38px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--neg-border);
+  background: var(--neg-bg);
+  color: var(--neg-text);
+  font-size: 13.5px;
+  font-weight: 800;
+  transition: background-color 0.12s ease, transform 0.08s ease;
+}
+
+.btn-remove-pos:hover {
+  background: var(--neg-bg-hover);
+  border-color: var(--neg);
+}
+
+.btn-remove-pos:active {
+  transform: scale(0.94);
+}
+
+/* ==========================================================================
+   Modal de Castigos (Pendientes / Entregados)
+   ========================================================================== */
+
+.segmented-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.segmented-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.segmented-tab[aria-selected="true"] {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.segmented-count {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#tab-castigos-pendientes[aria-selected="true"] .segmented-count {
+  background: var(--neg-bg);
+  border-color: var(--neg-border);
+  color: var(--neg-text);
+}
+
+#tab-castigos-entregados[aria-selected="true"] .segmented-count {
+  background: var(--pos-bg);
+  border-color: var(--pos-border);
+  color: var(--pos-text);
+}
+
+.castigos-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.castigo-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.castigo-card-pending {
+  border-left: 3px solid var(--neg);
+}
+
+.castigo-card-delivered {
+  border-left: 3px solid var(--pos);
+}
+
+.castigo-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.castigo-student {
+  min-width: 0;
+}
+
+.castigo-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.castigo-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.castigo-motivo {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.38;
+  word-break: break-word;
+}
+
+.castigo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.castigo-delivered-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pos-text);
+}
+
+.btn-deliver {
+  min-height: 40px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid var(--pos-border);
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-left: auto;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.btn-deliver:hover {
+  background: var(--pos-bg-hover);
+  border-color: var(--pos);
+}
+
+.btn-deliver:active {
+  transform: scale(0.96);
+}
+
+.btn-reopen {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.btn-reopen:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 /* ==========================================================================
@@ -1285,6 +1711,10 @@ html[data-theme="light"] .icon-sun {
 
 .toast-neg .toast-progress {
   background: var(--neg);
+}
+
+.toast-neutral .toast-progress {
+  background: var(--accent);
 }
 
 /* ==========================================================================

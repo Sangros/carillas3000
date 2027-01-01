@@ -35,7 +35,7 @@
             type="button"
             class="btn btn-sync"
             id="sync-btn"
-            aria-label="Sincronizar alumnos"
+            aria-label="Sincronizar datos"
             title="Sincronizar datos desde Google Sheets"
           >
             <svg class="icon icon-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -78,37 +78,79 @@
       </div>
     </div>
 
-    <!-- Filtro rápido de curso (opcional para acotar el autocompletado) -->
+    <!-- Filtro rápido de curso -->
     <section class="course-bar" id="course-bar" aria-label="Filtrar por curso" hidden>
       <div class="course-bar-inner">
         <nav class="course-tabs" id="course-tabs" role="tablist" aria-label="Filtrar por curso"></nav>
       </div>
     </section>
 
-    <!-- Pantalla principal: dos botones gigantes (+ Positivo / − Castigo) -->
+    <!-- Pantalla principal: dos bloques (+ Positivo / − Castigo) con su botón inferior -->
     <main class="main-content" id="main-content">
       <div class="hero-actions" id="hero-actions">
-        <button
-          type="button"
-          class="hero-btn hero-btn-pos"
-          id="btn-positivo"
-          aria-label="Registrar positivo"
-        >
-          <span class="hero-symbol" aria-hidden="true">+</span>
-          <span class="hero-label">Positivo</span>
-          <span class="hero-hint">Buscar alumno y sumar +1</span>
-        </button>
+        <!-- Bloque Positivos -->
+        <div class="hero-group">
+          <button
+            type="button"
+            class="hero-btn hero-btn-pos"
+            id="btn-positivo"
+            aria-label="Registrar positivo"
+          >
+            <span class="hero-symbol" aria-hidden="true">+</span>
+            <span class="hero-label">Positivo</span>
+            <span class="hero-hint">Buscar alumno y sumar +1</span>
+          </button>
 
-        <button
-          type="button"
-          class="hero-btn hero-btn-neg"
-          id="btn-castigo"
-          aria-label="Registrar castigo"
-        >
-          <span class="hero-symbol" aria-hidden="true">−</span>
-          <span class="hero-label">Castigo</span>
-          <span class="hero-hint">Buscar alumno y escribir motivo</span>
-        </button>
+          <button
+            type="button"
+            class="hero-sub-btn hero-sub-btn-pos"
+            id="btn-view-positivos"
+            aria-label="Ver positivos y ranking"
+          >
+            <span class="hero-sub-left">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                <path d="M4 22h16"/>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+              </svg>
+              <span>Ver positivos y ranking</span>
+            </span>
+            <span class="hero-sub-badge hero-sub-badge-pos" id="positivos-count-badge">0</span>
+          </button>
+        </div>
+
+        <!-- Bloque Castigos -->
+        <div class="hero-group">
+          <button
+            type="button"
+            class="hero-btn hero-btn-neg"
+            id="btn-castigo"
+            aria-label="Registrar castigo"
+          >
+            <span class="hero-symbol" aria-hidden="true">−</span>
+            <span class="hero-label">Castigo</span>
+            <span class="hero-hint">Buscar alumno y escribir motivo</span>
+          </button>
+
+          <button
+            type="button"
+            class="hero-sub-btn hero-sub-btn-neg"
+            id="btn-view-castigos"
+            aria-label="Ver castigos pendientes"
+          >
+            <span class="hero-sub-left">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span>Ver castigos pendientes</span>
+            </span>
+            <span class="hero-sub-badge hero-sub-badge-neg" id="castigos-pending-badge">0</span>
+          </button>
+        </div>
       </div>
 
       <p class="hero-footer-meta" id="hero-footer-meta" aria-live="polite"></p>
@@ -117,7 +159,7 @@
     </main>
   </div>
 
-  <!-- Modal unificado de registro rápido (+ Positivo o − Castigo) -->
+  <!-- Modal de registro rápido (+ Positivo o − Castigo) -->
   <div class="modal-backdrop modal-backdrop-top" id="entry-modal" role="dialog" aria-modal="true" aria-labelledby="entry-modal-title" hidden>
     <div class="modal-sheet modal-sheet-entry" id="entry-modal-sheet">
       <div class="modal-header">
@@ -137,11 +179,9 @@
       </div>
 
       <form class="modal-body entry-form" id="entry-form" novalidate>
-        <!-- Bloque de alumno (búsqueda con autocompletado o alumno ya seleccionado en Castigo) -->
         <div class="field-group">
           <label class="field-label" for="student-autocomplete-input">Alumno</label>
 
-          <!-- Chip de alumno seleccionado (solo en modo Castigo tras elegirlo) -->
           <div class="selected-student-chip" id="selected-student-chip" hidden>
             <div class="selected-student-info">
               <span class="student-avatar selected-avatar" id="selected-student-avatar" aria-hidden="true"></span>
@@ -153,7 +193,6 @@
             <button type="button" class="btn btn-sm btn-change-student" id="change-student-btn">Cambiar</button>
           </div>
 
-          <!-- Input de autocompletado -->
           <div class="autocomplete-wrap" id="autocomplete-wrap">
             <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7"/>
@@ -186,11 +225,9 @@
             </button>
           </div>
 
-          <!-- Sugerencias de autocompletado -->
           <ul class="autocomplete-list" id="autocomplete-list" role="listbox" aria-label="Sugerencias de alumnos"></ul>
         </div>
 
-        <!-- Bloque de castigo escrito a mano (solo visible en modo Castigo) -->
         <div class="field-group" id="castigo-field-group" hidden>
           <label class="field-label" for="castigo-input">Castigo / motivo</label>
           <textarea
@@ -207,6 +244,145 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal de Positivos: Buscador + Ranking + Quitar (−1) -->
+  <div class="modal-backdrop modal-backdrop-top" id="positivos-modal" role="dialog" aria-modal="true" aria-labelledby="positivos-modal-title" hidden>
+    <div class="modal-sheet modal-sheet-entry modal-sheet-wide mode-pos">
+      <div class="modal-header">
+        <div class="entry-header-title">
+          <span class="entry-badge" aria-hidden="true">+</span>
+          <div>
+            <h2 class="modal-title" id="positivos-modal-title">Positivos y ranking</h2>
+            <p class="modal-subtitle" id="positivos-modal-subtitle">Todos los cursos</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" id="positivos-modal-close" aria-label="Cerrar positivos">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body list-modal-body">
+        <div class="info-callout" id="positivos-backend-note" hidden>
+          Actualiza tu Google Apps Script con <code>backend/Code.gs</code> y pulsa <strong>Sincronizar</strong> para ver el historial guardado en Sheets.
+        </div>
+
+        <div class="autocomplete-wrap">
+          <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="search"
+            id="positivos-search-input"
+            class="text-input text-input-search"
+            placeholder="Buscar alumno para ver cuántos lleva…"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="Buscar alumno en positivos"
+          >
+          <button
+            type="button"
+            class="input-clear"
+            id="positivos-search-clear"
+            aria-label="Limpiar búsqueda"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <ol class="ranking-list" id="positivos-ranking-list" aria-live="polite"></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Castigos: Pendientes y Entregados -->
+  <div class="modal-backdrop modal-backdrop-top" id="castigos-modal" role="dialog" aria-modal="true" aria-labelledby="castigos-modal-title" hidden>
+    <div class="modal-sheet modal-sheet-entry modal-sheet-wide mode-neg">
+      <div class="modal-header">
+        <div class="entry-header-title">
+          <span class="entry-badge" aria-hidden="true">−</span>
+          <div>
+            <h2 class="modal-title" id="castigos-modal-title">Castigos</h2>
+            <p class="modal-subtitle" id="castigos-modal-subtitle">Todos los cursos</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-icon modal-close" id="castigos-modal-close" aria-label="Cerrar castigos">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body list-modal-body">
+        <div class="info-callout" id="castigos-backend-note" hidden>
+          Actualiza tu Google Apps Script con <code>backend/Code.gs</code> y pulsa <strong>Sincronizar</strong> para ver los castigos guardados en Sheets.
+        </div>
+
+        <div class="segmented-tabs" role="tablist" aria-label="Estado de castigos">
+          <button
+            type="button"
+            class="segmented-tab"
+            id="tab-castigos-pendientes"
+            role="tab"
+            aria-selected="true"
+          >
+            <span>Pendientes</span>
+            <span class="segmented-count" id="tab-pendientes-count">0</span>
+          </button>
+          <button
+            type="button"
+            class="segmented-tab"
+            id="tab-castigos-entregados"
+            role="tab"
+            aria-selected="false"
+          >
+            <span>Entregados</span>
+            <span class="segmented-count" id="tab-entregados-count">0</span>
+          </button>
+        </div>
+
+        <div class="autocomplete-wrap">
+          <svg class="icon input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            type="search"
+            id="castigos-search-input"
+            class="text-input text-input-search"
+            placeholder="Filtrar por alumno o motivo…"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            aria-label="Filtrar castigos"
+          >
+          <button
+            type="button"
+            class="input-clear"
+            id="castigos-search-clear"
+            aria-label="Limpiar filtro"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"/>
+              <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <ul class="castigos-list" id="castigos-list" aria-live="polite"></ul>
+      </div>
     </div>
   </div>
 
