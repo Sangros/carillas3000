@@ -399,64 +399,6 @@ html[data-theme="light"] .icon-sun {
 }
 
 /* ==========================================================================
-   Barra de Cursos
-   ========================================================================== */
-
-.course-bar {
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-}
-
-.course-bar-inner {
-  max-width: var(--max-width);
-  margin: 0 auto;
-  padding: 10px 14px;
-}
-
-.course-tabs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  padding: 2px 0;
-}
-
-.course-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.course-tab {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 15px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
-}
-
-.course-tab:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.course-tab:active {
-  transform: scale(0.96);
-}
-
-.course-tab[aria-selected="true"] {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  color: var(--accent);
-}
-
-/* ==========================================================================
    Pantalla Principal: Dos Bloques (+ Positivo / − Castigo) + Botón Inferior
    ========================================================================== */
 
@@ -499,8 +441,8 @@ html[data-theme="light"] .icon-sun {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 158px;
-  padding: 22px 18px;
+  min-height: 196px;
+  padding: 18px 18px 20px;
   border-radius: var(--radius-xl);
   text-align: center;
   transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
@@ -508,8 +450,8 @@ html[data-theme="light"] .icon-sun {
 
 @media (min-width: 600px) {
   .hero-btn {
-    min-height: 248px;
-    padding: 32px 24px;
+    min-height: 296px;
+    padding: 28px 24px 26px;
     gap: 8px;
   }
 }
@@ -540,38 +482,68 @@ html[data-theme="light"] .icon-sun {
   border-color: var(--neg);
 }
 
-.hero-symbol {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
+.hero-art {
+  width: 124px;
+  height: 124px;
+  border-radius: 28px;
+  overflow: hidden;
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1;
-  margin-bottom: 2px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, border-color 0.16s ease;
 }
 
 @media (min-width: 600px) {
-  .hero-symbol {
-    width: 90px;
-    height: 90px;
-    font-size: 60px;
-    border-radius: 26px;
+  .hero-art {
+    width: 172px;
+    height: 172px;
+    border-radius: 34px;
+    margin-bottom: 8px;
   }
 }
 
-.hero-btn-pos .hero-symbol {
-  background: rgba(34, 197, 94, 0.22);
-  color: var(--pos-text);
-  border: 1px solid var(--pos-border);
+.hero-btn-pos .hero-art {
+  background: radial-gradient(circle at 50% 42%, rgba(34, 197, 94, 0.34), rgba(11, 15, 23, 0.45) 78%);
+  border: 1.5px solid var(--pos-border);
+  box-shadow: inset 0 0 24px rgba(34, 197, 94, 0.18);
 }
 
-.hero-btn-neg .hero-symbol {
-  background: rgba(239, 68, 68, 0.22);
-  color: var(--neg-text);
-  border: 1px solid var(--neg-border);
+.hero-btn-neg .hero-art {
+  background: radial-gradient(circle at 50% 42%, rgba(239, 68, 68, 0.34), rgba(11, 15, 23, 0.45) 78%);
+  border: 1.5px solid var(--neg-border);
+  box-shadow: inset 0 0 24px rgba(239, 68, 68, 0.18);
+}
+
+html[data-theme="light"] .hero-btn-pos .hero-art {
+  background: radial-gradient(circle at 50% 42%, rgba(34, 197, 94, 0.24), rgba(255, 255, 255, 0.72) 80%);
+}
+
+html[data-theme="light"] .hero-btn-neg .hero-art {
+  background: radial-gradient(circle at 50% 42%, rgba(239, 68, 68, 0.24), rgba(255, 255, 255, 0.72) 80%);
+}
+
+.hero-art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-btn-pos .hero-art-img {
+  filter: drop-shadow(0 6px 14px rgba(34, 197, 94, 0.28));
+}
+
+.hero-btn-neg .hero-art-img {
+  filter: drop-shadow(0 6px 14px rgba(239, 68, 68, 0.28));
+}
+
+.hero-btn:hover .hero-art-img {
+  transform: scale(1.05);
 }
 
 .hero-label {
@@ -592,12 +564,6 @@ html[data-theme="light"] .icon-sun {
 
 .hero-btn-neg .hero-label {
   color: var(--neg-text);
-}
-
-.hero-hint {
-  font-size: 13px;
-  color: var(--text-muted);
-  font-weight: 500;
 }
 
 /* Botones secundarios debajo de cada botón gigante */

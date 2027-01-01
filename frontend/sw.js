@@ -1,4 +1,4 @@
-const CACHE_NAME = 'carillas3000-shell-v6';
+const CACHE_NAME = 'carillas3000-shell-v7';
 
 const APP_SHELL = [
   './',
@@ -10,6 +10,8 @@ const APP_SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
+  './icons/positivo.png',
+  './icons/castigo.png',
 ];
 
 self.addEventListener('install', (event) => {

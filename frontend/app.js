@@ -10,13 +10,11 @@
   const STORAGE_KEYS = {
     CACHE: 'carillas3000_cache_v1',
     QUEUE: 'carillas3000_queue_v1',
-    COURSE: 'carillas3000_course_v1',
     THEME: 'carillas3000_theme_v1',
   };
 
   const UNDO_DELAY_MS = 3500;
   const FETCH_TIMEOUT_MS = 15000;
-  const ALL_COURSES = '__ALL__';
   const MAX_SUGGESTIONS = 30;
 
   // =========================================================================
@@ -27,8 +25,6 @@
     motivos: [],
     registros: [],
     hasServerRegistros: false,
-    courses: [],
-    selectedCourse: ALL_COURSES,
     lastSyncedAt: null,
     isSyncing: false,
     isFlushingQueue: false,
@@ -63,8 +59,6 @@
     queueBannerText: document.getElementById('queue-banner-text'),
     queueViewBtn: document.getElementById('queue-view-btn'),
     queueRetryBtn: document.getElementById('queue-retry-btn'),
-    courseBar: document.getElementById('course-bar'),
-    courseTabs: document.getElementById('course-tabs'),
     heroActions: document.getElementById('hero-actions'),
     btnPositivo: document.getElementById('btn-positivo'),
     btnCastigo: document.getElementById('btn-castigo'),
@@ -299,18 +293,6 @@
     };
   }
 
-  function matchesCourseFilter(curso) {
-    if (state.selectedCourse === ALL_COURSES || !state.selectedCourse) return true;
-    return String(curso || '').trim() === state.selectedCourse;
-  }
-
-  function getActiveCourseLabel() {
-    if (state.selectedCourse === ALL_COURSES || !state.selectedCourse) {
-      return state.courses.length === 1 ? state.courses[0] : 'Todos los cursos';
-    }
-    return state.selectedCourse;
-  }
-
   function isAnyModalOpen() {
     return (
       !els.entryModal.hidden ||
@@ -476,33 +458,6 @@
     }
 
     state.lastSyncedAt = syncedAt || null;
-
-    // Cursos únicos ordenados naturalmente en español
-    const courseSet = new Set();
-    for (const a of state.alumnos) {
-      if (a.curso) courseSet.add(a.curso);
-    }
-    state.courses = Array.from(courseSet).sort((a, b) =>
-      a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' })
-    );
-
-    const savedCourse = safeStorageGet(STORAGE_KEYS.COURSE);
-    if (state.courses.length <= 1) {
-      state.selectedCourse = state.courses[0] || ALL_COURSES;
-    } else if (
-      state.selectedCourse &&
-      (state.selectedCourse === ALL_COURSES ||
-        state.courses.includes(state.selectedCourse))
-    ) {
-      // Mantener curso actual
-    } else if (
-      savedCourse &&
-      (savedCourse === ALL_COURSES || state.courses.includes(savedCourse))
-    ) {
-      state.selectedCourse = savedCourse;
-    } else {
-      state.selectedCourse = ALL_COURSES;
-    }
   }
 
   function persistCurrentCache() {
@@ -1211,19 +1166,11 @@
     }
   }
 
-  function getActivePool() {
-    if (state.selectedCourse === ALL_COURSES || !state.selectedCourse) {
-      return state.alumnos;
-    }
-    return state.alumnos.filter((a) => a.curso === state.selectedCourse);
-  }
-
   function getHomeCounts() {
     let totalPositivos = 0;
     let castigosPendientes = 0;
 
     for (const r of state.registros) {
-      if (!matchesCourseFilter(r.curso)) continue;
       if (isPositiveType(r.tipo, r.puntos)) {
         totalPositivos += 1;
       } else if (r.estado !== 'entregado') {
@@ -1238,62 +1185,17 @@
     els.statePanel.hidden = true;
     els.heroActions.hidden = false;
 
-    renderCourseTabs();
-
     const { totalPositivos, castigosPendientes } = getHomeCounts();
     els.positivosCountBadge.textContent = `${totalPositivos}`;
     els.castigosPendingBadge.textContent = `${castigosPendientes}`;
 
-    const pool = getActivePool();
     if (state.alumnos.length === 0) {
       els.heroFooterMeta.textContent = state.isSyncing
         ? 'Cargando alumnos…'
         : 'Sin alumnos cargados. Pulsa Sincronizar.';
-    } else if (state.selectedCourse === ALL_COURSES || state.courses.length <= 1) {
-      const courseLabel =
-        state.courses.length === 1 ? ` · ${state.courses[0]}` : ' · Todos los cursos';
-      els.heroFooterMeta.textContent = `${pool.length} alumno${pool.length === 1 ? '' : 's'} listo${pool.length === 1 ? '' : 's'}${courseLabel}`;
     } else {
-      els.heroFooterMeta.textContent = `${pool.length} alumno${pool.length === 1 ? '' : 's'} en ${state.selectedCourse}`;
+      els.heroFooterMeta.textContent = `${state.alumnos.length} alumno${state.alumnos.length === 1 ? '' : 's'} listo${state.alumnos.length === 1 ? '' : 's'}`;
     }
-  }
-
-  function renderCourseTabs() {
-    els.courseTabs.textContent = '';
-
-    if (state.courses.length === 0) {
-      els.courseBar.hidden = true;
-      return;
-    }
-
-    els.courseBar.hidden = false;
-    const tabs =
-      state.courses.length > 1 ? [ALL_COURSES, ...state.courses] : [...state.courses];
-
-    const fragment = document.createDocumentFragment();
-    for (const course of tabs) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'course-tab';
-      btn.role = 'tab';
-      btn.dataset.course = course;
-      btn.setAttribute(
-        'aria-selected',
-        state.selectedCourse === course ? 'true' : 'false'
-      );
-      btn.textContent = course === ALL_COURSES ? 'Todos' : course;
-
-      btn.addEventListener('click', () => {
-        if (state.selectedCourse === course) return;
-        state.selectedCourse = course;
-        safeStorageSet(STORAGE_KEYS.COURSE, course);
-        refreshAllVisibleViews();
-      });
-
-      fragment.appendChild(btn);
-    }
-
-    els.courseTabs.appendChild(fragment);
   }
 
   function renderErrorState(message) {
@@ -1395,7 +1297,7 @@
   }
 
   function computeAutocompleteMatches(query) {
-    const pool = getActivePool();
+    const pool = state.alumnos;
     const norm = normalizeText(query);
     const tokens = norm.split(/\s+/).filter(Boolean);
 
@@ -1408,7 +1310,6 @@
         .slice(0, MAX_SUGGESTIONS);
     }
 
-    const includeCurso = state.selectedCourse === ALL_COURSES;
     const scored = [];
     for (const alumno of pool) {
       const score = matchesTokens(
@@ -1416,7 +1317,7 @@
         alumno._words,
         alumno._normCurso,
         tokens,
-        includeCurso
+        true
       );
       if (score > 0) {
         scored.push({ alumno, score });
@@ -1663,8 +1564,8 @@
   function buildPositivosRankingData() {
     const map = new Map();
 
-    // Sembrar todos los alumnos del curso activo para poder buscarlos aunque lleven 0
-    for (const a of getActivePool()) {
+    // Sembrar todos los alumnos para poder buscarlos aunque lleven 0
+    for (const a of state.alumnos) {
       const key = makeStudentKey(a.id, a.nombre, a.curso);
       map.set(key, {
         key,
@@ -1681,7 +1582,6 @@
     // Contar positivos desde state.registros
     let totalPositivos = 0;
     for (const r of state.registros) {
-      if (!matchesCourseFilter(r.curso)) continue;
       if (!isPositiveType(r.tipo, r.puntos)) continue;
 
       totalPositivos += 1;
@@ -1730,11 +1630,10 @@
     els.positivosBackendNote.hidden =
       state.hasServerRegistros || state.isSyncing || state.alumnos.length === 0;
 
-    els.positivosModalSubtitle.textContent = `${getActiveCourseLabel()} · ${totalPositivos} positivo${totalPositivos === 1 ? '' : 's'} (${withPositivesCount} alumno${withPositivesCount === 1 ? '' : 's'})`;
+    els.positivosModalSubtitle.textContent = `${totalPositivos} positivo${totalPositivos === 1 ? '' : 's'} · ${withPositivesCount} alumno${withPositivesCount === 1 ? '' : 's'}`;
 
     const query = state.positivosQuery;
     const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
-    const includeCurso = state.selectedCourse === ALL_COURSES;
 
     let visible;
     if (tokens.length === 0) {
@@ -1747,7 +1646,7 @@
             e._words,
             e._normCurso,
             tokens,
-            includeCurso
+            true
           ) > 0
       );
     }
@@ -1760,7 +1659,7 @@
       li.textContent =
         tokens.length > 0
           ? `No se encontró ningún alumno con «${query}».`
-          : 'Todavía no hay alumnos con positivos en este filtro.';
+          : 'Todavía no hay alumnos con positivos.';
       els.positivosRankingList.appendChild(li);
       return;
     }
@@ -1855,13 +1754,12 @@
     els.castigosBackendNote.hidden =
       state.hasServerRegistros || state.isSyncing || state.alumnos.length === 0;
 
-    els.castigosModalSubtitle.textContent = getActiveCourseLabel();
+    els.castigosModalSubtitle.textContent = 'Pendientes y entregados';
 
     const pendientes = [];
     const entregados = [];
 
     for (const r of state.registros) {
-      if (!matchesCourseFilter(r.curso)) continue;
       if (isPositiveType(r.tipo, r.puntos)) continue;
 
       if (r.estado === 'entregado') {

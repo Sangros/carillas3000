@@ -78,13 +78,6 @@
       </div>
     </div>
 
-    <!-- Filtro rápido de curso -->
-    <section class="course-bar" id="course-bar" aria-label="Filtrar por curso" hidden>
-      <div class="course-bar-inner">
-        <nav class="course-tabs" id="course-tabs" role="tablist" aria-label="Filtrar por curso"></nav>
-      </div>
-    </section>
-
     <!-- Pantalla principal: dos bloques (+ Positivo / − Castigo) con su botón inferior -->
     <main class="main-content" id="main-content">
       <div class="hero-actions" id="hero-actions">
@@ -96,9 +89,10 @@
             id="btn-positivo"
             aria-label="Registrar positivo"
           >
-            <span class="hero-symbol" aria-hidden="true">+</span>
+            <span class="hero-art" aria-hidden="true">
+              <img class="hero-art-img" src="./icons/positivo.png" alt="" width="172" height="172" decoding="async">
+            </span>
             <span class="hero-label">Positivo</span>
-            <span class="hero-hint">Buscar alumno y sumar +1</span>
           </button>
 
           <button
@@ -130,9 +124,10 @@
             id="btn-castigo"
             aria-label="Registrar castigo"
           >
-            <span class="hero-symbol" aria-hidden="true">−</span>
+            <span class="hero-art" aria-hidden="true">
+              <img class="hero-art-img" src="./icons/castigo.png" alt="" width="172" height="172" decoding="async">
+            </span>
             <span class="hero-label">Castigo</span>
-            <span class="hero-hint">Buscar alumno y escribir motivo</span>
           </button>
 
           <button
@@ -255,7 +250,7 @@
           <span class="entry-badge" aria-hidden="true">+</span>
           <div>
             <h2 class="modal-title" id="positivos-modal-title">Positivos y ranking</h2>
-            <p class="modal-subtitle" id="positivos-modal-subtitle">Todos los cursos</p>
+            <p class="modal-subtitle" id="positivos-modal-subtitle">Ranking general</p>
           </div>
         </div>
         <button type="button" class="btn btn-icon modal-close" id="positivos-modal-close" aria-label="Cerrar positivos">
@@ -313,7 +308,7 @@
           <span class="entry-badge" aria-hidden="true">−</span>
           <div>
             <h2 class="modal-title" id="castigos-modal-title">Castigos</h2>
-            <p class="modal-subtitle" id="castigos-modal-subtitle">Todos los cursos</p>
+            <p class="modal-subtitle" id="castigos-modal-subtitle">Pendientes y entregados</p>
           </div>
         </div>
         <button type="button" class="btn btn-icon modal-close" id="castigos-modal-close" aria-label="Cerrar castigos">
